@@ -1,0 +1,487 @@
+Automatic dependent surveillance—broadcast (ADS–B) is a surveillance technology in which an aircraft determines its position via satellite navigation and periodically broadcasts it, enabling it to be tracked.
+
+The information can be received by ~nerds~ enthusiasts using Software Defined Radio (SDR), and used for fun and profit. For example:
+
+**Fun:**
+* https://adsbexchange.com/
+* https://opensky-network.org/
+* https://twinfan.gitbook.io/livetraffic/
+
+**Profit:**
+* https://flightaware.com/adsb/piaware/
+* https://www.flightradar24.com/share-your-data
+
+This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
+
+# Why Docker?
+Mainly for **Isolation**. Dependencies or settings within a container will not affect any installations or configurations on the host computer, or on any other containers that may be running. By using separate containers for different parts of the ADSB reception/decode/submission processes, it means the multiple types and versions of software used for each process will not interfere with each other. Bringing online the ability to feed your ADSB data to another service becomes very simple - just starting another container without having to worry about software conflicts.
+
+Furthermore, the machine running ADSB containers can also function as a Plex Server, an OwnCloud Server, a VM Host etc, meaning that you don't need a separate machine just for feeding ADSB data. This means there's less equipment to break and less power used.
+
+# Equipment Needed
+To get started, you'll need:
+* A SDR that can receive 1090MHz. I personally use a [FlightAware Pro Stick Plus](https://www.amazon.com/dp/B07J2RJQ9Z/ref=cm_sw_em_r_mt_dp_U_uwltEbJ8ER2KN). However, a [$20 USB DVB-T RTL2832U dongle](https://www.aliexpress.com/item/32259584047.html) will do the job.
+* An antenna optimised for 1090MHz. I use a cheap eBay version of [this](https://www.amazon.com/dp/B00WZL6WPO/ref=cm_sw_em_r_mt_dp_U_CxltEb9JS155W). You could also [make your own](https://discussions.flightaware.com/t/three-easy-diy-antennas-for-beginners/16348).
+* A computer running Linux, capable of running Docker, with a USB port. This can be a Raspberry Pi or an x86 desktop.
+* Cables: 
+  * USB cable to connect the SDR to the computer. I use a 20m active USB cable (similar to [this](https://www.amazon.com/BlueRigger-Female-Active-Extension-Repeater/dp/B005LJKEXS/ref=sr_1_4?keywords=active+usb+cable&qid=1582085965&sr=8-4)) which runs from the Linux computer in my study up into my roof, where the SDR and antenna are located.
+  * Coaxial cable to connect the antenna to the SDR. As my SDR is located just below my antenna, I use a "pigtail" similar to [this](https://www.amazon.com/DZS-Elec-Connecting-Coaxial-Extender/dp/B072C6CJBC/ref=sr_1_13?keywords=SMA+to+N+male&qid=1582086024&sr=8-13). 
+
+There's a whole bunch of additional equipment that you could purchase and use, such as 1090MHz bandpass filters, amplifiers, etc etc. This is somewhat outside the scope of this document. If you want more information, I'd refer you to: https://flightaware.com/adsb/piaware/build
+
+# Information Needed
+During this process, you'll need:
+* The latitude and longitude of your antenna (to at least five decimal places). To find this, you can either use a GPS, or use maps.google.com to zoom in on the exact spot of your antenna, and click to get the latitude and longitude.
+* The altitude (above sea level) of your antenna. To find this, you can either use a GPS, or use something like https://www.freemaptools.com/elevation-finder.htm to zoom in on the exact spot of your antenna, and then add the distance above ground level your antenna is located. 
+
+# Deployment
+
+## Install Docker
+Follow the instructions located here: https://docs.docker.com/install/
+
+In short, you should be able to enter the following commands at your shell, which will automate the docker installation process:
+
+```
+$ curl -fsSL https://get.docker.com -o get-docker.sh
+$ sh get-docker.sh
+```
+
+After the above installation script finishes running, you should be able to test your docker installation by issuing the command:
+
+```
+docker run --rm hello-world
+```
+
+You should be presented with the following output:
+
+```
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+
+To generate this message, Docker took the following steps:
+ 1. The Docker client contacted the Docker daemon.
+ 2. The Docker daemon pulled the "hello-world" image from the Docker Hub.
+    (amd64)
+ 3. The Docker daemon created a new container from that image which runs the
+    executable that produces the output you are currently reading.
+ 4. The Docker daemon streamed that output to the Docker client, which sent it
+    to your terminal.
+
+To try something more ambitious, you can run an Ubuntu container with:
+ $ docker run -it ubuntu bash
+
+Share images, automate workflows, and more with a free Docker ID:
+ https://hub.docker.com/
+
+For more examples and ideas, visit:
+ https://docs.docker.com/get-started/
+```
+
+## Install Docker Compose
+Follow the instructions located here: https://docs.docker.com/compose/install/
+
+In short, you should be able to enter the following commands at your shell, which will install the latest version of `docker-compose`:
+
+```
+sudo curl -L "https://github.com/docker/compose/releases/download/1.25.3/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
+```
+
+After performing the above commands, you can test `docker-compose` by having it print its version:
+
+```
+docker-compose --version
+```
+
+...which should return something similar to:
+
+```
+docker-compose version 1.25.3, build 1110ad01
+```
+
+## Configure Docker
+
+Before starting any containers, you'll want to configure docker container log rotation. This is important, as without log rotation, each container's log will grow in size until it consumes all the disk space available to `/var/lib/docker/containers`.
+
+To configure docker log rotation, follow the instructions located here: https://success.docker.com/article/how-to-setup-log-rotation-post-installation
+
+## Blacklist RTL-SDR Kernel Modules
+
+Before we can plug in our RTLSDR dongle, we need to blacklist the kernel modules for the RTL-SDR USB device from being loaded into the host's kernel and taking ownership of the device.
+
+To do this, create a file /etc/modprobe.d/blacklist-rtl2832.conf containing the following:
+
+```
+# Blacklist RTL2832 so docker container readsb can use the device
+
+blacklist rtl2832
+blacklist dvb_usb_rtl28xxu
+blacklist rtl2832_sdr
+```
+
+Failure to do this will result in the error below being spammed to the `readsb` container log.
+
+```
+usb_claim_interface error -6
+rtlsdr: error opening the RTLSDR device: Device or resource busy
+```
+
+If you get the error above even after blacklisting the kernel modules as outlined above, the modules may still be loaded. You can unload them by running the following commands:
+
+```
+sudo rmmod rtl2832_sdr
+sudo rmmod dvb_usb_rtl28xxu
+sudo rmmod rtl2832
+```
+
+
+## Deploying `readsb`
+
+Readsb (Portmanteau of _Read_ ADSB) is a Mode-S/ADSB/TIS decoder for RTLSDR, BladeRF, Modes-Beast and GNS5894 devices. I've created a docker image [`mikenye/readsb`](https://hub.docker.com/r/mikenye/readsb) that contains `readsb` and all of its required prerequisites and libraries. This is the foundation of our ADSB environment, as it receives and decodes the ADSB data, making it available for all other applications.
+
+To do this, perform the following:
+
+
+### Connect RTLSDR dongle
+
+Plug in your RTLSDR dongle. 
+
+Run the command `lsusb` and find your radio. It'll look something like this:
+
+```
+Bus 001 Device 004: ID 0bda:2832 Realtek Semiconductor Corp. RTL2832U DVB-T
+```
+
+Take note of the *bus number*, and *device number*. In the output above, its *001* and *004* respectively.
+
+### Create a directory to host our `docker-compose.yml` file.
+
+I'm using `/opt/adsb`.
+
+```
+mkdir -p /opt/adsb
+cd /opt/adsb
+````
+
+### Create `docker-compose.yml` file
+
+In your favourite text editor, create a file named `docker-compose.yml`.
+
+Place the following text into it:
+
+```
+version: '2.0'
+
+networks:
+  adsbnet:
+
+volumes:
+  readsbjsondata:
+
+services:
+
+  readsb:
+    image: mikenye/readsb:latest
+    tty: true
+    container_name: readsb
+    restart: always
+    devices:
+      - /dev/bus/usb/BUSNUMBER/DEVICENUMBER:/dev/bus/usb/BUSNUMBER/DEVICENUMBER
+    ports:
+      - 8080:80
+      - 30005:30005
+    networks:
+      - adsbnet
+    volumes:
+      - readsbjsondata:/var/run/readsb
+    command:
+      - --dcfilter
+      - --device-type=rtlsdr
+      - --fix
+      - --forward-mlat
+      - --json-location-accuracy=2
+      - --lat=YOURLATITUDE
+      - --lon=YOURLONGITUDE
+      - --mlat
+      - --modeac
+      - --ppm=0
+      - --net
+      - --stats-every=3600
+      - --quiet
+      - --write-json=/var/run/readsb
+```
+
+Be sure to change the following:
+* Replace `BUSNUMBER` with the bus number of your radio, from the `lsusb` output from earlier
+* Replace `DEVICENUMBER` with the device number of your radio, from the `lsusb` output from earlier
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+
+So, assuming:
+* Output from `lsusb` shows the RTLSDR as `Bus 001 Device 004: ID 0bda:2832 Realtek Semiconductor Corp. RTL2832U DVB-T`, BUSNUMBER would be `001` and DEVICENUMBER would be `004`.
+* Our latitude is -33.33333 and longitude is 111.11111
+
+...then our `docker-compose.yml` file would be as follows:
+
+```
+version: '2.0'
+
+networks:
+  adsbnet:
+
+volumes:
+  readsbjsondata:
+
+services:
+
+  readsb:
+    image: mikenye/readsb:latest
+    tty: true
+    container_name: readsb
+    restart: always
+    devices:
+      - /dev/bus/usb/001/004:/dev/bus/usb/001/004
+    ports:
+      - 8080:80
+      - 30005:30005
+    networks:
+      - adsbnet
+    volumes:
+      - readsbjsondata:/var/run/readsb
+    command:
+      - --dcfilter
+      - --device-type=rtlsdr
+      - --fix
+      - --forward-mlat
+      - --json-location-accuracy=2
+      - --lat=-33.33333
+      - --lon=111.11111
+      - --mlat
+      - --modeac
+      - --ppm=0
+      - --net
+      - --stats-every=3600
+      - --quiet
+      - --write-json=/var/run/readsb
+```
+
+To explain what's going on in this file:
+
+* We're creating a new docker network called `adsbnet`, which will be used to allow other containers to communicate with this container.
+* We're creating a docker volume called `readsbjsondata`, which will allow other container to mount the path containing the JSON data output by `readsb`.
+* We're creating a container called `readsb`, from the image `mikenye/readsb:latest`.
+* We're passing through the RTLSDR (USB device 004 on bus 001) to the container.
+* We're passing through TCP port `8080` on the host to port `80` on the container, so we can view the web interface at `http://dockerhost:8080/`.
+* We're passing through TCP port `30005` on the host to port `30005` on the container, so other applications can receive the ADSB data generated by `readsb`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're mounting the docker volume `readsbjsondata` to the container at path `/var/run/readsb`.
+* We're passing several command line arguments to `readsb`, most notably:
+  * `--device-type=rtlsdr` to inform `readsb` to look for an RTLSDR device
+  * `--lat=-33.33333` to inform `readsb` of the antenna's latitude
+  * `--lon=111.11111` to inform `readsb` of the antenna's longitude
+  * `--write-json=/var/run/readsb` to inform `readsb` to output JSON data to `/var/run/readsb` (our mounted docker volume)
+
+Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
+
+```
+Creating network “adsb_adsbnet” with the default driver
+Creating volume “adsb_readsbjsondata” with default driver
+Creating readsb
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```
+readsb   | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+readsb   | [s6-init] ensuring user provided files have correct perms...exited 0.
+readsb   | [fix-attrs.d] applying ownership & permissions fixes...
+readsb   | [fix-attrs.d] done.
+readsb   | [cont-init.d] executing container initialization scripts...
+readsb   | [cont-init.d] done.
+readsb   | [services.d] starting services
+readsb   | [services.d] done.
+readsb   | Wed Feb 19 07:23:48 2020 UTC Mictronics v3.8.1 starting up.
+readsb   | rtlsdr: using device #0: Generic RTL2832U (Realtek, RTL2832U, SN 00001000)
+readsb   | Found Rafael Micro R820T tuner
+readsb   | Allocating 16 zero-copy buffers
+readsb   | Failed to allocate zero-copy buffer for transfer 0
+readsb   | Falling back to buffers in userspace
+```
+
+We can see our container running with the command `docker ps`, see the `adsb_adsbnet` network with the command `docker network ls`, and see the `adsb_readsbjsondata` volume with the command `docker volume ls`.
+
+To see the data being received and decoded by our new container, run the command `docker exec -it readsb viewadsb`. This should display a real-time departure-lounge-style screen showing all the aircraft being tracked, for example:
+
+```
+Hex  Mode Sqwk Flight  Alt  Spd Hdg  Lat   Long  RSSI Msgs Ti |
+────────────────────────────────────────────────────────────────────────────────
+ 7C80BF S   3711 JTE834  14650 373 098 -32.113 116.352 -24.0  383 0
+ 7C30FE S   1200 JYO    6050 115 052 -32.594 115.770 -24.9  161 0
+ 7C7181 S   0064 POL64   4375 116 345 -32.776 115.888 -29.0  62 0
+ 7CF9D8 S   2063 VIPR44  2150 285 077 -31.523 116.128 -25.9  408 0
+ 7C81D8 S   3757 ZXM   23075 278 010 -30.979 116.699 -28.6  455 0
+ 7C7A68 S   3000 YGQ    950  83 324 -32.088 115.913 -26.2  602 0
+ 7C7A71 S   3000 YGZ    675  66 236 -32.106 115.868 -26.1  90 0
+ 7C42D5 S   4264 NWK1646 33000 399 004 -30.147 116.497 -27.5  364 0
+ 7502D8 S                           -37.2   3 40
+ 7C42DB S   7236 NWK1612 15000 329 346 -31.757 115.559 -19.1  495 0
+ 7C4321 S   4242 JTE724  24000 383 357 -31.297 116.795 -27.5  410 0
+ 7C4324 S   3707      21825 366 058 -31.829 117.191 -30.9  22 12
+ 7C1B26 S   4212 VOZ9233 22825 364 351 -31.488 115.524 -13.0  299 0
+ 7C6C25 S   3713       grnd  9 284          -23.4   9 2
+ 7C7C53 S   4341 VOZ9265 31675 446 023 -31.087 115.986 -17.5  502 0
+ 7C1468 S   3752 QFA577  2650 191 232 -31.795 116.014 -6.8  740 0
+ 7C752D S   4045 VOZ562   grnd  3 253          -22.1  44 2
+ 7C4530 S   3661 NYA    8550 176 052 -31.954 116.159 -12.7  575 0
+ 7C6D9A S   4257 QFA1129  grnd 21 231 -31.946 115.963 -27.8  54 25
+ 7C75E5 S                           -39.8   2 49
+ 7C6DEB S           grnd  7 000          -28.8   3 6
+ 76E726 S   7316 MONS11  1300 247 173 -31.610 116.015 -27.6  29 2
+ 7C7796 S           grnd  6 284          -28.4   6 2
+ 7C7797 S   7210 UTY6046  3525 215 269 -32.024 115.905 -3.9  650 0
+ 7CF7C4 S      PHRX1A                   -13.2  78 0
+ 7CF7C5 S      PHRX1B                   -13.5  79 0
+ 7CF7C6 S      PHRX2A                   -32.8   2 4
+ 7C2FDB S          35275 458 002 -30.144 116.161 -31.4  44 5
+```
+
+Press CTRL-C to escape this screen.
+
+You should also be able to point your web browser at http://dockerhost:8080/ to view the web interface. At the time of writing this readme (readsb v3.8.1), the webapp is still being actively developed. I was able to get a usable interface with Firefox.
+
+If you need to bring the environment down (for example, if you need to unplug the RTLSDR USB dongle for maintenance), you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
+## Deploying adsbexchange.com feeder (optional)
+
+[ADSBexchange.com](https://adsbexchange.com/) is a co-op of ADS-B/Mode S/MLAT feeders from around the world, and the world’s largest source of unfiltered flight data.
+
+### Generating a UUID for your receiver
+
+In order to generate a site UUID, initially run the container with the following command:
+
+```
+docker run --rm -it --entrypoint uuidgen mikenye/adsbexchange -t
+```
+
+Take note of the UUID returned.
+
+### Deploying feeder container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```
+  adsbx:
+    image: mikenye/adsbexchange:latest
+    tty: true
+    container_name: adsbx
+    restart: always
+    environment:
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE
+      - SITENAME=YOURSITENAME
+      - UUID=YOURUUID
+    networks:
+      - adsbnet
+```
+
+Be sure to change the following:
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude above sea level of your antenna. If specified in feet, add the suffix `ft`. If specified in metres, add the suffix `m`
+* Replace `YOURSITENAME` with a unique name for your receiver, using only the characters "A-Z", "a-z", (`-`) and (`_`)
+* Replace `YOURUUID` with the UUID that was generated in the previous step
+
+So, assuming:
+* Our latitude is -33.33333 and longitude is 111.11111
+* Our altitude is 95m
+* Our site name is `My_Cool_ADSB_Receiver`
+* Our generated UUID is `4e8413e6-52eb-11ea-8681-1c1b0d925d3g`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```
+  adsbx:
+    image: mikenye/adsbexchange:latest
+    tty: true
+    container_name: adsbx
+    restart: always
+    environment:
+      - BEASTHOST=readsb
+      - LAT=-33.33333
+      - LONG=111.11111
+      - ALT=95m
+      - SITENAME=My_Cool_ADSB_Receiver
+      - UUID=4e8413e6-52eb-11ea-8681-1c1b0d925d3g
+    networks:
+      - adsbnet
+```
+
+To explain what's going on in this addition:
+
+* We're creating a container called `adsbx`, from the image `mikenye/adsbexchange:latest`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're passing several environment variables to the container:
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container `readsb` over our private `adsbnet` network.
+  * `LAT=-33.33333` to inform the feeder of the antenna's latitude
+  * `LONG=111.11111` to inform the feeder of the antenna's longitude
+  * `ALT=95m` to inform the feeder of the antenna's altitude
+  * `SITENAME=My_Cool_ADSB_Receiver` to inform the feeder of our site name
+  * `UUID=4e8413e6-52eb-11ea-8681-1c1b0d925d3g` to inform the feeder of our UUID
+  
+Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
+
+```
+readsb is up-to-date
+Creating adsbx
+```
+
+You can see from the output above that the `readsb` container was left alone (as the configuration for this container did not change), and a new container `adsbx` was created.
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. We should now see logs from our newly created `adsbx` container:
+
+```
+adsbx   | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+adsbx   | [s6-init] ensuring user provided files have correct perms...exited 0.
+adsbx   | [fix-attrs.d] applying ownership & permissions fixes...
+adsbx   | [fix-attrs.d] done.
+adsbx   | [cont-init.d] executing container initialization scripts...
+adsbx   | [cont-init.d] 01-adsbexchange: executing... 
+adsbx   | Statistics will be available at: https://www.adsbexchange.com/api/feeders/?feed=4e8413e6-52eb-11ea-8681-1c1b0d925d3g
+adsbx   | [cont-init.d] 01-adsbexchange: exited 0.
+adsbx   | [cont-init.d] done.
+adsbx   | [services.d] starting services
+adsbx   | [services.d] done.
+adsbx   | [adsbexchange-stats] Using UUID 4e8413e6-52eb-11ea-8681-1c1b0d925d3g for stats uploads...
+adsbx   | [adsbexchange-stats] Using JSON directory /run/readsb for source data...
+adsbx   | [adsbexchange-feed] Wed Feb 19 15:47:22 2020 AWST Mictronics v3.8.1 starting up.
+adsbx   | [adsbexchange-feed] Net-only mode, no SDR device or file open.
+adsbx   | [mlat-client] Wed Feb 19 15:47:22 2020 mlat-client 0.2.10 starting up
+adsbx   | [adsbexchange-feed] Beast TCP input: Connection established: readsb (192.168.213.98) port 30005
+adsbx   | [mlat-client] Wed Feb 19 15:47:23 2020 Connected to multilateration server at feed.adsbexchange.com:31090, handshaking
+adsbx   | [adsbexchange-feed] BeastReduce TCP output: Connection established: feed.adsbexchange.com (167.114.60.74) port 30005
+adsbx   | [mlat-client] Wed Feb 19 15:47:23 2020 Beast-format results connection with 192.168.213.98:30005: connection established
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Server says: 
+adsbx   | [mlat-client] 
+adsbx   | [mlat-client]     In-development v2 server. Expect odd behaviour.
+adsbx   | [mlat-client] 
+adsbx   | [mlat-client]     The multilateration server source code is available under
+adsbx   | [mlat-client]     the terms of the Affero GPL (v3 or later). You may obtain
+adsbx   | [mlat-client]     a copy of this server’s source code at the following
+adsbx   | [mlat-client]     location: https://github.com/adsbexchange/mlat-server
+adsbx   | [mlat-client]     
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Handshake complete.
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020  Compression:    zlib2
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020  UDP transport:   disabled
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020  Split sync:    disabled
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input connected to readsb:30005
+adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input format changed to BEAST, 12MHz clock
+```
+
+After a few minutes, point your browser at https://adsbexchange.com/myip/. You should see two green smiley faces indicating that you are successfully sending data.
+
+
+

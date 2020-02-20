@@ -136,6 +136,9 @@ sudo rmmod rtl2832
 ```
 
 
+***
+
+
 ## Deploying `readsb`
 
 Readsb (Portmanteau of _Read_ ADSB) is a Mode-S/ADSB/TIS decoder for RTLSDR, BladeRF, Modes-Beast and GNS5894 devices. I've created a docker image [`mikenye/readsb`](https://hub.docker.com/r/mikenye/readsb) that contains `readsb` and all of its required prerequisites and libraries. This is the foundation of our ADSB environment, as it receives and decodes the ADSB data, making it available for all other applications.
@@ -352,7 +355,11 @@ You should also be able to point your web browser at http://dockerhost:8080/ to 
 
 If you need to bring the environment down (for example, if you need to unplug the RTLSDR USB dongle for maintenance), you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-## Deploying adsbexchange.com feeder (optional)
+
+***
+
+
+## Deploying adsbexchange.com feeder
 
 [ADSBexchange.com](https://adsbexchange.com/) is a co-op of ADS-B/Mode S/MLAT feeders from around the world, and the world’s largest source of unfiltered flight data.
 

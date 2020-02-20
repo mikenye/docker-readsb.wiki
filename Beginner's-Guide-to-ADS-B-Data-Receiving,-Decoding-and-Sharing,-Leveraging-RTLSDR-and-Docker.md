@@ -4,6 +4,7 @@ The information can be received by ~nerds~ enthusiasts using Software Defined Ra
 
 **Fun:**
 * https://adsbexchange.com/
+* https://plane.watch/
 * https://opensky-network.org/
 * https://twinfan.gitbook.io/livetraffic/
 

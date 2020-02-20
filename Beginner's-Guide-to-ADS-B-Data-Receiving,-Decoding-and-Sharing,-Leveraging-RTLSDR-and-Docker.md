@@ -15,7 +15,7 @@ The information can be received by ~nerds~ enthusiasts using Software Defined Ra
 This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
 
 # Getting Help
-You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in #feeder-troubleshooting, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
+You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the #feeder-troubleshooting channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
 # Why Docker?
 Mainly for **Isolation**. Dependencies or settings within a container will not affect any installations or configurations on the host computer, or on any other containers that may be running. By using separate containers for different parts of the ADSB reception/decode/submission processes, it means the multiple types and versions of software used for each process will not interfere with each other. Bringing online the ability to feed your ADSB data to another service becomes very simple - just starting another container without having to worry about software conflicts.

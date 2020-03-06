@@ -38,7 +38,7 @@ During this process, you'll need:
 * The latitude and longitude of your antenna (to at least five decimal places). To find this, you can either use a GPS, or use maps.google.com to zoom in on the exact spot of your antenna, and click to get the latitude and longitude.
 * The altitude (above sea level) of your antenna. To find this, you can either use a GPS, or use something like https://www.freemaptools.com/elevation-finder.htm to zoom in on the exact spot of your antenna, and then add the distance above ground level your antenna is located. 
 
-# Deployment
+# Setting up the Host System
 
 ## Install Docker
 Follow the instructions located here: https://docs.docker.com/install/
@@ -144,14 +144,14 @@ sudo rmmod rtl2832
 ***
 
 
-## Deploying `readsb`
+# Deploying `readsb`
 
 Readsb (Portmanteau of _Read_ ADSB) is a Mode-S/ADSB/TIS decoder for RTLSDR, BladeRF, Modes-Beast and GNS5894 devices. I've created a docker image [`mikenye/readsb`](https://hub.docker.com/r/mikenye/readsb) that contains `readsb` and all of its required prerequisites and libraries. This is the foundation of our ADSB environment, as it receives and decodes the ADSB data, making it available for all other applications.
 
 To do this, perform the following:
 
 
-### Connect RTLSDR dongle
+## Connect RTLSDR dongle
 
 Plug in your RTLSDR dongle. 
 
@@ -163,7 +163,7 @@ Bus 001 Device 004: ID 0bda:2832 Realtek Semiconductor Corp. RTL2832U DVB-T
 
 Take note of the *bus number*, and *device number*. In the output above, its *001* and *004* respectively.
 
-### Create a directory to host our `docker-compose.yml` file.
+## Create a directory to host our `docker-compose.yml` file.
 
 I'm using `/opt/adsb`.
 
@@ -172,7 +172,7 @@ mkdir -p /opt/adsb
 cd /opt/adsb
 ````
 
-### Create `docker-compose.yml` file
+## Create `docker-compose.yml` file
 
 In your favourite text editor, create a file named `docker-compose.yml`.
 
@@ -319,6 +319,8 @@ readsb   | Falling back to buffers in userspace
 
 We can see our container running with the command `docker ps`, see the `adsb_adsbnet` network with the command `docker network ls`, and see the `adsb_readsbjsondata` volume with the command `docker volume ls`.
 
+## Viewing live data from `readsb`
+
 To see the data being received and decoded by our new container, run the command `docker exec -it readsb viewadsb`. This should display a real-time departure-lounge-style screen showing all the aircraft being tracked, for example:
 
 ```
@@ -364,11 +366,11 @@ If you need to bring the environment down (for example, if you need to unplug th
 ***
 
 
-## Deploying adsbexchange.com feeder
+# Deploying adsbexchange.com feeder
 
 [ADSBexchange.com](https://adsbexchange.com/) is a co-op of ADS-B/Mode S/MLAT feeders from around the world, and the world’s largest source of unfiltered flight data.
 
-### Generating a UUID for your receiver
+## Generating a UUID for your receiver
 
 In order to generate a site UUID, initially run the container with the following command:
 
@@ -378,7 +380,7 @@ docker run --rm -it --entrypoint uuidgen mikenye/adsbexchange -t
 
 Take note of the UUID returned.
 
-### Deploying feeder container
+## Deploying feeder container
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 

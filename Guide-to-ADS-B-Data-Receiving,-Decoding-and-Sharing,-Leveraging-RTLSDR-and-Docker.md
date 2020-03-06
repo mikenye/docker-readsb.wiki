@@ -87,8 +87,8 @@ Follow the instructions located here: https://docs.docker.com/compose/install/
 In short, you should be able to enter the following commands at your shell, which will install the latest version of `docker-compose`:
 
 ```
-sudo curl -L "https://github.com/docker/compose/releases/download/1.25.3/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-sudo chmod +x /usr/local/bin/docker-compose
+sudo apt-get install -y libffi-dev libssl-dev python python-pip
+sudo pip install docker-compose
 ```
 
 After performing the above commands, you can test `docker-compose` by having it print its version:
@@ -100,7 +100,7 @@ docker-compose --version
 ...which should return something similar to:
 
 ```
-docker-compose version 1.25.3, build 1110ad01
+docker-compose version 1.25.4, build unknown
 ```
 
 ## Configure Docker

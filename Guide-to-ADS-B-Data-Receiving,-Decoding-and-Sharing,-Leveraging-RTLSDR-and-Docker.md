@@ -498,5 +498,241 @@ adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input format changed to BEAST, 
 
 After a few minutes, point your browser at https://adsbexchange.com/myip/. You should see two green smiley faces indicating that you are successfully sending data.
 
+***
+
+# Deploying `piaware`
+
+PiAware is a FlightAware client program to securely transmit ADS-B and Mode S data to the commercial entity FlightAware.
+
+I've created a docker image [`mikenye/piaware`](https://hub.docker.com/r/mikenye/piaware) that contains `piaware` and all of its required prerequisites and libraries. This can run standalone (without the `readsb` container), however for flexibility it is recommended to run with `readsb`.
 
 
+## Already running PiAware?
+
+You'll need your *feeder-id* and the *MAC address* of your existing feeder's ethernet adapter.
+
+To get your *feeder-id*, log onto your feeder and issue the command:
+
+```
+piaware-config -show feeder-id
+```
+
+To get your *MAC address*, log onto your feeder and issue the command:
+
+```
+ifconfig
+```
+
+Find the ethernet interface currently in-use, and take note of the MAC address. In the example output below, the MAC address of the ethernet interface is `c0:ff:ee:67:9c:c2`. It is listed next to the word `ether`.
+
+```
+eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 10.0.0.1  netmask 255.255.255.0  broadcast 10.0.0.255
+        inet6 fe80::f3a7:72bc:af67:9cc2  prefixlen 64  scopeid 0x20<link>
+        ether c0:ff:ee:67:9c:c2  txqueuelen 1000  (Ethernet)
+        RX packets 461090  bytes 405478238 (405.4 MB)
+        RX errors 0  dropped 19  overruns 0  frame 0
+        TX packets 257946  bytes 178203026 (178.2 MB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
+        RX packets 1054  bytes 90500 (90.5 KB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 1054  bytes 90500 (90.5 KB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+```
+
+## New to PiAware?
+
+If you're already running PiAware and you've followed the steps in the previous command, you can skip this section.
+
+You'll need to generate a *MAC address* for your receiver. You can either make one up, or you can go to https://www.random.org/colors/hex, generate two colour codes and use the 12 digits to create a MAC address. For example, if you get the colours #aa20be and #41f6a8, your MAC would be `aa:20:be:41:f6:a8`.
+
+You'll also need a *feeder-id*. To do this, you can temporarily run the container, to allow it to communicate with the FlightAware servers and get a new feeder ID.
+
+Run the command:
+
+```
+timeout 30 docker run --rm -e LAT=YOURLATITUDE -e LONG=YOURLONGITUDE --mac-address=YOURFEEDERMACADDRESS mikenye/piaware:latest | grep "my feeder ID"
+```
+
+Be sure to change the following:
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURFEEDERMACADDRESS` with the MAC address you generated in the previous step.
+
+The command will run the container for 30 seconds, which should be ample time for the container to receive a feeder-id.
+
+For example:
+
+```
+$ timeout 30 docker run --rm -e LAT=-33.33333 -e LONG=111.11111 --mac-address=aa:20:be:41:f6:a8 mikenye/piaware:latest | grep "my feeder ID"
+Set allow-mlat to yes in /etc/piaware.conf:1
+Set allow-modeac to yes in /etc/piaware.conf:2
+Set allow-auto-updates to no in /etc/piaware.conf:3
+Set allow-manual-updates to no in /etc/piaware.conf:4
+2020-03-06 06:16:11.860212500  [piaware] my feeder ID is acbf1f88-09a4-3a47-a4a0-10ae138d0c1g
+write /dev/stdout: broken pipe
+Terminated
+```
+
+As you can see from the output above, the feeder-id given to us from FlightAware is `acbf1f88-09a4-3a47-a4a0-10ae138d0c1g`.
+
+You'll now want to "claim" this feeder.
+
+To do this, go to: https://flightaware.com/adsb/piaware/claim and follow the instructions there.
+
+## Deploying feeder container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```
+  piaware:
+    image: mikenye/piaware:latest
+    tty: true
+    container_name: piaware
+    restart: always
+    mac_address: YOURFEEDERMACADDRESS
+    ports:
+      - 8081:8080
+    networks:
+      - adsbnet
+    environment:
+      - TZ=YOURTIMEZONE
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - FEEDER_ID=YOURFEEDERID
+      - BEASTHOST=readsb
+    volumes:
+      - readsbjsondata:/var/run/dump1090-fa:ro
+```
+
+Be sure to change the following:
+* Replace `YOURFEEDERMACADDRESS` with the MAC address from your original receiver or the one you generated in the previous step.
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURFEEDERID` with the feeder-id from your original receiver or the one you generated in the previous step.
+
+So, assuming:
+* Our latitude is -33.33333 and longitude is 111.11111
+* Our timezone is `Australia/Perth`
+* Our feeder MAC is `aa:20:be:41:f6:a8`
+* Our feeder ID is `acbf1f88-09a4-3a47-a4a0-10ae138d0c1g`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```
+  piaware:
+    image: mikenye/piaware:latest
+    tty: true
+    container_name: piaware
+    restart: always
+    mac_address: aa:20:be:41:f6:a8
+    ports:
+      - 8081:8080
+    networks:
+      - adsbnet
+    environment:
+      - TZ=Australia/Perth
+      - LAT=-33.33333
+      - LONG=111.11111
+      - FEEDER_ID=acbf1f88-09a4-3a47-a4a0-10ae138d0c1g
+      - BEASTHOST=readsb
+    volumes:
+      - readsbjsondata:/var/run/dump1090-fa:ro
+```
+
+To explain what's going on in this file:
+
+* We're creating a container called `readsb`, from the image `mikenye/readsb:latest`.
+* We're setting a custom MAC address for the container to `aa:20:be:41:f6:a8`.
+* We're passing through TCP port `8081` on the host to port `8080` on the container, so we can view SkyAware at `http://dockerhost:8081/`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're read-only (denoted by the `:ro`) mounting the docker volume `readsbjsondata` to the container at path `/var/run/dump1090-fa` (optional, but required for SkyView to work).
+* We're passing several environment variables to the container:
+  * `TZ=Australia/Perth` to tell the container our timezone.
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private adsbnet network.
+  * `LAT=-33.33333` to inform the feeder of the antenna's latitude
+  * `LONG=111.11111` to inform the feeder of the antenna's longitude
+  * `FEEDER_ID=acbf1f88-09a4-3a47-a4a0-10ae138d0c1g` to identify ourself to FlightAware
+
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `piaware` container. You should see the following output:
+
+```
+readsb is up-to-date
+adsbx is up-to-date
+Creating piaware
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```
+piaware         | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+piaware         | [s6-init] ensuring user provided files have correct perms...exited 0.
+piaware         | [fix-attrs.d] applying ownership & permissions fixes...
+piaware         | [fix-attrs.d] done.
+piaware         | [cont-init.d] executing container initialization scripts...
+piaware         | [cont-init.d] 01-piaware: executing...
+piaware         | Set feeder-id to acbf1f88-09a4-3a47-a4a0-10ae138d0c1g in /etc/piaware.conf:1
+piaware         | Set allow-mlat to yes in /etc/piaware.conf:2
+piaware         | Set allow-modeac to yes in /etc/piaware.conf:3
+piaware         | Set allow-auto-updates to no in /etc/piaware.conf:4
+piaware         | Set allow-manual-updates to no in /etc/piaware.conf:5
+piaware         | [cont-init.d] 01-piaware: exited 0.
+piaware         | [cont-init.d] done.
+piaware         | [services.d] starting services
+piaware         | [beastrelay] 2020/03/06 14:01:29 socat[267] N listening on AF=2 0.0.0.0:30005
+piaware         | [services.d] done.
+piaware         | 2020-03-06 14:01:29.742018500  [httpd] 2020-03-06 14:01:29: (server.c.1521) server started (lighttpd/1.4.54)
+piaware         | 2020-03-06 14:01:29.828330500  [dump1090-fa] Fri Mar  6 14:01:29 2020 AWST  dump1090-fa  starting up.
+piaware         | 2020-03-06 14:01:29.830284500  [dump1090-fa] Net-only mode, no SDR device or file open.
+piaware         | 2020-03-06 14:01:29.835375500  [piaware] ****************************************************
+piaware         | 2020-03-06 14:01:29.835417500  [piaware] piaware version 3.8.0 is running, process ID 273
+piaware         | 2020-03-06 14:01:29.836659500  [piaware] your system info is: Linux ee1f452gf232 4.4.0-174-generic #204-Ubuntu SMP Wed Jan 29 06:41:01 UTC 2020 x86_64 Linux
+piaware         | 2020-03-06 14:01:31.337622500  [piaware] Connecting to FlightAware adept server at piaware.flightaware.com/1200
+piaware         | 2020-03-06 14:01:31.588615500  [piaware] Connection with adept server at piaware.flightaware.com/1200 established
+piaware         | 2020-03-06 14:01:32.119913500  [piaware] TLS handshake with adept server at piaware.flightaware.com/1200 completed
+piaware         | 2020-03-06 14:01:32.161723500  [piaware] FlightAware server certificate validated
+piaware         | 2020-03-06 14:01:32.161732500  [piaware] encrypted session established with FlightAware
+piaware         | 2020-03-06 14:01:32.861649500  [piaware] ADS-B data program 'socat' is listening on port 30005, so far so good
+piaware         | 2020-03-06 14:01:32.869657500  [piaware] Starting faup1090: /usr/lib/piaware/helpers/faup1090 --net-bo-ipaddr localhost --net-bo-port 30005 --stdout
+piaware         | 2020-03-06 14:01:32.873773500  [piaware] Started faup1090 (pid 298) to connect to socat
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[267] N accepting connection from AF=2 127.0.0.1:54032 on AF=2 127.0.0.1:30005
+piaware         | 2020-03-06 14:01:32.875876500  [piaware] UAT support disabled by local configuration setting: uat-receiver-type
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N opening connection to AF=2 172.99.7.4:30005
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N successfully connected from local address AF=2 172.99.7.3:56186
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N starting data transfer loop with FDs [6,6] and [5,5]
+piaware         | 2020-03-06 14:01:32.919203500  [piaware] adept reported location: -33.33333, 111.11111, 90ft AMSL
+piaware         | 2020-03-06 14:01:32.921957500  [piaware] Receiver location changed, restarting dump1090 and skyaware978
+piaware         | 2020-03-06 14:01:32.922717500  [piaware] attempting to restart dump1090.. 
+piaware         | 2020-03-06 14:01:32.927936500  [piaware] attempting to restart dump1090 using '/etc/init.d/dump1090 restart < /dev/null &'...
+piaware         | 2020-03-06 14:01:32.932117500  [piaware] dump1090 restart appears to have been successful
+piaware         | 2020-03-06 14:01:32.932906500  [piaware] attempting to restart skyaware978.. 
+piaware         | 2020-03-06 14:01:32.933667500  [piaware] can't restart skyaware978, no services that look like skyaware978 found
+piaware         | 2020-03-06 14:01:32.934225500  [piaware] Restarting faup1090
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] W read(6, 0x5586c963d020, 8192): Connection reset by peer
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N socket 1 to socket 2 is in error
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N socket 1 (fd 6) is at EOF
+piaware         | 2020-03-06 14:01:32.935602500  [piaware] faup1090 exited with SIG SIGHUP
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N socket 1 (fd 6) is at EOF
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N socket 2 (fd 5) is at EOF2020-03-06 14:01:32.936314500  [piaware] will reconnect to socat in 5 seconds
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[299] N exiting with status 0
+piaware         | [beastrelay] 2020/03/06 14:01:32 socat[267] N childdied(): handling signal 17
+piaware         | 2020-03-06 14:01:32.937608500  [dump1090-fa] Fri Mar  6 14:01:32 2020 AWST  Caught SIGTERM, shutting down..
+piaware         | 2020-03-06 14:01:32.937631500  [dump1090-fa] 
+piaware         | 2020-03-06 14:01:32.937643500  [dump1090-fa] Fri Mar  6 14:01:32 2020 AWST  Normal exit.
+piaware         | 2020-03-06 14:01:32.938035500  [piaware] logged in to FlightAware as user mikenye
+piaware         | 2020-03-06 14:01:32.938810500  [piaware] my feeder ID is acbf1f88-09a4-3a47-a4a0-10ae138d0c1g
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can visit http://dockerhost:8081/ to access PiAware Skyview. You can also log onto FlightAware's website and click on the "My ADSB" link at the top of the page, and see your statistics, configure your location, configure your altitude, etc etc.
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.

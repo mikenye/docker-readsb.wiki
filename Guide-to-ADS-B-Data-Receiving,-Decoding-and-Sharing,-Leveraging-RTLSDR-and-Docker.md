@@ -109,6 +109,8 @@ Before starting any containers, you'll want to configure docker container log ro
 
 To configure docker log rotation, follow the instructions located here: https://success.docker.com/article/how-to-setup-log-rotation-post-installation
 
+It should be noted that on your system the file `/etc/docker/daemon.json` will likely not exist. Just create a new file at that path and proceed with the instructions.
+
 ## Blacklist RTL-SDR Kernel Modules
 
 Before we can plug in our RTLSDR dongle, we need to blacklist the kernel modules for the RTL-SDR USB device from being loaded into the host's kernel and taking ownership of the device.

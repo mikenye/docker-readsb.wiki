@@ -509,7 +509,7 @@ I've created a docker image [`mikenye/piaware`](https://hub.docker.com/r/mikenye
 
 ## Already running PiAware?
 
-You'll need your *feeder-id* and the *MAC address* of your existing feeder's ethernet adapter.
+You'll need your *feeder-id* from your existing feeder.
 
 To get your *feeder-id*, log onto your feeder and issue the command:
 
@@ -517,59 +517,28 @@ To get your *feeder-id*, log onto your feeder and issue the command:
 piaware-config -show feeder-id
 ```
 
-To get your *MAC address*, log onto your feeder and issue the command:
-
-```
-ifconfig
-```
-
-Find the ethernet interface currently in-use, and take note of the MAC address. In the example output below, the MAC address of the ethernet interface is `c0:ff:ee:67:9c:c2`. It is listed next to the word `ether`.
-
-```
-eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
-        inet 10.0.0.1  netmask 255.255.255.0  broadcast 10.0.0.255
-        inet6 fe80::f3a7:72bc:af67:9cc2  prefixlen 64  scopeid 0x20<link>
-        ether c0:ff:ee:67:9c:c2  txqueuelen 1000  (Ethernet)
-        RX packets 461090  bytes 405478238 (405.4 MB)
-        RX errors 0  dropped 19  overruns 0  frame 0
-        TX packets 257946  bytes 178203026 (178.2 MB)
-        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
-
-lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
-        inet 127.0.0.1  netmask 255.0.0.0
-        inet6 ::1  prefixlen 128  scopeid 0x10<host>
-        loop  txqueuelen 1000  (Local Loopback)
-        RX packets 1054  bytes 90500 (90.5 KB)
-        RX errors 0  dropped 0  overruns 0  frame 0
-        TX packets 1054  bytes 90500 (90.5 KB)
-        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
-```
-
 ## New to PiAware?
 
 If you're already running PiAware and you've followed the steps in the previous command, you can skip this section.
 
-You'll need to generate a *MAC address* for your receiver. You can either make one up, or you can go to https://www.random.org/colors/hex, generate two colour codes and use the 12 digits to create a MAC address. For example, if you get the colours #aa20be and #41f6a8, your MAC would be `aa:20:be:41:f6:a8`.
-
-You'll also need a *feeder-id*. To do this, you can temporarily run the container, to allow it to communicate with the FlightAware servers and get a new feeder ID.
+You'll need a *feeder-id*. To get one, you can temporarily run the container, to allow it to communicate with the FlightAware servers and get a new feeder ID.
 
 Run the command:
 
 ```
-timeout 30 docker run --rm -e LAT=YOURLATITUDE -e LONG=YOURLONGITUDE --mac-address=YOURFEEDERMACADDRESS mikenye/piaware:latest | grep "my feeder ID"
+timeout 30 docker run --rm -e LAT=YOURLATITUDE -e LONG=YOURLONGITUDE mikenye/piaware:latest | grep "my feeder ID"
 ```
 
 Be sure to change the following:
 * Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
 * Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
-* Replace `YOURFEEDERMACADDRESS` with the MAC address you generated in the previous step.
 
 The command will run the container for 30 seconds, which should be ample time for the container to receive a feeder-id.
 
 For example:
 
 ```
-$ timeout 30 docker run --rm -e LAT=-33.33333 -e LONG=111.11111 --mac-address=aa:20:be:41:f6:a8 mikenye/piaware:latest | grep "my feeder ID"
+$ timeout 30 docker run --rm -e LAT=-33.33333 -e LONG=111.11111 mikenye/piaware:latest | grep "my feeder ID"
 Set allow-mlat to yes in /etc/piaware.conf:1
 Set allow-modeac to yes in /etc/piaware.conf:2
 Set allow-auto-updates to no in /etc/piaware.conf:3
@@ -597,7 +566,6 @@ Append the following lines to the end of the file:
     tty: true
     container_name: piaware
     restart: always
-    mac_address: YOURFEEDERMACADDRESS
     ports:
       - 8081:8080
     networks:
@@ -613,7 +581,6 @@ Append the following lines to the end of the file:
 ```
 
 Be sure to change the following:
-* Replace `YOURFEEDERMACADDRESS` with the MAC address from your original receiver or the one you generated in the previous step.
 * Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
 * Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
 * Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
@@ -622,7 +589,6 @@ Be sure to change the following:
 So, assuming:
 * Our latitude is -33.33333 and longitude is 111.11111
 * Our timezone is `Australia/Perth`
-* Our feeder MAC is `aa:20:be:41:f6:a8`
 * Our feeder ID is `acbf1f88-09a4-3a47-a4a0-10ae138d0c1g`
 
 ...then our `docker-compose.yml` file would be appended with the following:
@@ -633,7 +599,6 @@ So, assuming:
     tty: true
     container_name: piaware
     restart: always
-    mac_address: aa:20:be:41:f6:a8
     ports:
       - 8081:8080
     networks:
@@ -651,7 +616,6 @@ So, assuming:
 To explain what's going on in this file:
 
 * We're creating a container called `readsb`, from the image `mikenye/readsb:latest`.
-* We're setting a custom MAC address for the container to `aa:20:be:41:f6:a8`.
 * We're passing through TCP port `8081` on the host to port `8080` on the container, so we can view SkyAware at `http://dockerhost:8081/`.
 * We're connecting the container to the docker network `adsbnet`.
 * We're read-only (denoted by the `:ro`) mounting the docker volume `readsbjsondata` to the container at path `/var/run/dump1090-fa` (optional, but required for SkyView to work).

@@ -17,6 +17,8 @@ This guide will go through the process to deploy and configure Docker containers
 # Getting Help
 You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the #docker-help channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
+Furthermore, I welcome any feedback on this document. If you think a section needs better instructions or further explanation, or if anything doesn't work for you, please let me know through the channels above so that I can continue to improve this document.
+
 # Why Docker?
 Mainly for **Isolation**. Dependencies or settings within a container will not affect any installations or configurations on the host computer, or on any other containers that may be running. By using separate containers for different parts of the ADSB reception/decode/submission processes, it means the multiple types and versions of software used for each process will not interfere with each other. Bringing online the ability to feed your ADSB data to another service becomes very simple - just starting another container without having to worry about software conflicts.
 

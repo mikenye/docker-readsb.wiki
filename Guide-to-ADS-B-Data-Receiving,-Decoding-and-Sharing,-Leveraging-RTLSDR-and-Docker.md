@@ -16,17 +16,54 @@ This ADSB-B data can be received by ~nerds~ enthusiasts using Software Defined R
 
 This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
 
+<!-- TOC depthFrom:1 depthTo:6 withLinks:1 updateOnSave:1 orderedList:0 -->
+
+- [Getting Help](#getting-help)
+- [Why Docker?](#why-docker)
+- [Equipment Needed](#equipment-needed)
+- [Information Needed](#information-needed)
+- [Setting up the Host System](#setting-up-the-host-system)
+	- [Install Docker](#install-docker)
+	- [Install Docker Compose](#install-docker-compose)
+	- [Configure Docker](#configure-docker)
+	- [Blacklist RTL-SDR Kernel Modules](#blacklist-rtl-sdr-kernel-modules)
+- [Blacklist RTL2832 so docker container readsb can use the device](#blacklist-rtl2832-so-docker-container-readsb-can-use-the-device)
+- [Deploying `readsb`](#deploying-readsb)
+	- [Connect RTLSDR dongle](#connect-rtlsdr-dongle)
+	- [Create a directory to host our `docker-compose.yml` file.](#create-a-directory-to-host-our-docker-composeyml-file)
+	- [Create `docker-compose.yml` file](#create-docker-composeyml-file)
+	- [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
+- [Deploying adsbexchange.com feeder](#deploying-adsbexchangecom-feeder)
+	- [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
+	- [Deploying feeder container](#deploying-feeder-container)
+- [Deploying `piaware`](#deploying-piaware)
+	- [Already running PiAware?](#already-running-piaware)
+	- [New to PiAware?](#new-to-piaware)
+	- [Deploying feeder container](#deploying-feeder-container)
+- [Deploying FlightRadar24's `fr24feed`](#deploying-flightradar24s-fr24feed)
+	- [Already running `fr24feed`?](#already-running-fr24feed)
+	- [New to `fr24feed`?](#new-to-fr24feed)
+	- [Deploying feeder container](#deploying-feeder-container)
+
+<!-- /TOC -->
+
+***
+
 # Getting Help
 
 You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the #docker-help channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
 Furthermore, I welcome any feedback on this document. If you think a section needs better instructions or further explanation, or if anything doesn't work for you, please let me know through the channels above so that I can continue to improve this document.
 
+***
+
 # Why Docker?
 
 Mainly for **Isolation**. Dependencies or settings within a container will not affect any installations or configurations on the host computer, or on any other containers that may be running. By using separate containers for different parts of the ADSB reception/decode/submission processes, it means the multiple types and versions of software used for each process will not interfere with each other. Bringing online the ability to feed your ADSB data to another service becomes very simple - just starting another container without having to worry about software conflicts.
 
 Furthermore, the machine running ADSB containers can also function as a Plex Server, an OwnCloud Server, a VM Host etc, meaning that you don't need a separate machine just for feeding ADSB data. This means there's less equipment to break and less power used.
+
+***
 
 # Equipment Needed
 
@@ -41,12 +78,16 @@ To get started, you'll need:
 
 There's a whole bunch of additional equipment that you could purchase and use, such as 1090MHz bandpass filters, amplifiers, etc etc. This is somewhat outside the scope of this document. If you want more information, I'd refer you to: https://flightaware.com/adsb/piaware/build
 
+***
+
 # Information Needed
 
 During this process, you'll need:
 
 * The latitude and longitude of your antenna (to at least five decimal places). To find this, you can either use a GPS, or use maps.google.com to zoom in on the exact spot of your antenna, and click to get the latitude and longitude.
 * The altitude (above sea level) of your antenna. To find this, you can either use a GPS, or use something like https://www.freemaptools.com/elevation-finder.htm to zoom in on the exact spot of your antenna, and then add the distance above ground level your antenna is located.
+
+***
 
 # Setting up the Host System
 
@@ -152,9 +193,7 @@ sudo rmmod dvb_usb_rtl28xxu
 sudo rmmod rtl2832
 ```
 
-
 ***
-
 
 # Deploying `readsb`
 
@@ -376,9 +415,7 @@ You should also be able to point your web browser at http://dockerhost:8080/ to 
 
 If you need to bring the environment down (for example, if you need to unplug the RTLSDR USB dongle for maintenance), you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-
 ***
-
 
 # Deploying adsbexchange.com feeder
 

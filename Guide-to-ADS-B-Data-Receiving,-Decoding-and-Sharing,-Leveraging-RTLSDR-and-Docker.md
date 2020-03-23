@@ -16,8 +16,13 @@ This ADSB-B data can be received by ~nerds~ enthusiasts using Software Defined R
 
 This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
 
+***
+
+# Table of Contents
+
 <!-- TOC depthFrom:1 depthTo:6 withLinks:1 updateOnSave:1 orderedList:0 -->
 
+- [Table of Contents](#table-of-contents)
 - [Getting Help](#getting-help)
 - [Why Docker?](#why-docker)
 - [Equipment Needed](#equipment-needed)

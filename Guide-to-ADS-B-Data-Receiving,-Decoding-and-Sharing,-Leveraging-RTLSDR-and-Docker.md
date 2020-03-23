@@ -27,7 +27,6 @@ This guide will go through the process to deploy and configure Docker containers
 	- [Install Docker Compose](#install-docker-compose)
 	- [Configure Docker](#configure-docker)
 	- [Blacklist RTL-SDR Kernel Modules](#blacklist-rtl-sdr-kernel-modules)
-- [Blacklist RTL2832 so docker container readsb can use the device](#blacklist-rtl2832-so-docker-container-readsb-can-use-the-device)
 - [Deploying `readsb`](#deploying-readsb)
 	- [Connect RTLSDR dongle](#connect-rtlsdr-dongle)
 	- [Create a directory to host our `docker-compose.yml` file.](#create-a-directory-to-host-our-docker-composeyml-file)
@@ -171,8 +170,6 @@ Before we can plug in our RTLSDR dongle, we need to blacklist the kernel modules
 To do this, create a file /etc/modprobe.d/blacklist-rtl2832.conf containing the following:
 
 ```
-# Blacklist RTL2832 so docker container readsb can use the device
-
 blacklist rtl2832
 blacklist dvb_usb_rtl28xxu
 blacklist rtl2832_sdr

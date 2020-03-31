@@ -1,75 +1,71 @@
+# Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker
+
 Automatic Dependent Surveillance-Broadcast (ADS-B) is a surveillance technology in which an aircraft determines its position via satellite navigation and periodically broadcasts it, enabling it to be tracked.
 
 This ADSB-B data can be received by ~nerds~ enthusiasts using Software Defined Radio (SDR), and used for fun and profit. For example:
 
 **Fun:**
 
-* https://adsbexchange.com/
-* https://plane.watch/
-* https://opensky-network.org/
-* https://twinfan.gitbook.io/livetraffic/
+* <https://adsbexchange.com/>
+* <https://plane.watch/>
+* <https://opensky-network.org/>
+* <https://twinfan.gitbook.io/livetraffic/>
 
 **Profit:**
 
-* https://flightaware.com/adsb/piaware/
-* https://www.flightradar24.com/share-your-data
+* <https://flightaware.com/adsb/piaware/>
+* <https://www.flightradar24.com/share-your-data>
 
 This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
 
 ***
 
-# Table of Contents
+## Table of Contents
 
-<!-- TOC depthFrom:1 depthTo:6 withLinks:1 updateOnSave:1 orderedList:0 -->
+* [Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker](#guide-to-ads-b-data-reception-decoding--sharing-with-rtlsdr--docker)
+  * [Table of Contents](#table-of-contents)
+  * [Introduction](#introduction)
+    * [How to Get Help](#how-to-get-help)
+    * [Why Docker](#why-docker)
+    * [Equipment Needed](#equipment-needed)
+    * [Information Needed](#information-needed)
+  * [Setting up the Host System](#setting-up-the-host-system)
+    * [Install Docker](#install-docker)
+    * [Install Docker Compose](#install-docker-compose)
+    * [Configure Docker](#configure-docker)
+    * [Blacklist RTL-SDR Kernel Modules](#blacklist-rtl-sdr-kernel-modules)
+  * [Deploying `readsb`](#deploying-readsb)
+    * [Connect RTLSDR dongle](#connect-rtlsdr-dongle)
+    * [Create a directory to host our `docker-compose.yml` file](#create-a-directory-to-host-our-docker-composeyml-file)
+  * [Create `docker-compose.yml` file](#create-docker-composeyml-file)
+    * [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
+  * [Deploying adsbexchange.com feeder](#deploying-adsbexchangecom-feeder)
+    * [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
+    * [Deploying adsbexchange.com feeder container](#deploying-adsbexchangecom-feeder-container)
+  * [Deploying PiAware](#deploying-piaware)
+    * [Already running PiAware](#already-running-piaware)
+    * [New to PiAware](#new-to-piaware)
+    * [Deploying PiAware feeder container](#deploying-piaware-feeder-container)
+  * [Deploying FlightRadar24's `fr24feed`](#deploying-flightradar24s-fr24feed)
+    * [Already running `fr24feed`](#already-running-fr24feed)
+    * [New to `fr24feed`](#new-to-fr24feed)
+    * [Deploying `fr24feed` container](#deploying-fr24feed-container)
 
-- [Table of Contents](#table-of-contents)
-- [Getting Help](#getting-help)
-- [Why Docker?](#why-docker)
-- [Equipment Needed](#equipment-needed)
-- [Information Needed](#information-needed)
-- [Setting up the Host System](#setting-up-the-host-system)
-	- [Install Docker](#install-docker)
-	- [Install Docker Compose](#install-docker-compose)
-	- [Configure Docker](#configure-docker)
-	- [Blacklist RTL-SDR Kernel Modules](#blacklist-rtl-sdr-kernel-modules)
-- [Deploying `readsb`](#deploying-readsb)
-	- [Connect RTLSDR dongle](#connect-rtlsdr-dongle)
-	- [Create a directory to host our `docker-compose.yml` file.](#create-a-directory-to-host-our-docker-composeyml-file)
-	- [Create `docker-compose.yml` file](#create-docker-composeyml-file)
-	- [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
-- [Deploying adsbexchange.com feeder](#deploying-adsbexchangecom-feeder)
-	- [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
-	- [Deploying feeder container](#deploying-feeder-container)
-- [Deploying `piaware`](#deploying-piaware)
-	- [Already running PiAware?](#already-running-piaware)
-	- [New to PiAware?](#new-to-piaware)
-	- [Deploying feeder container](#deploying-feeder-container)
-- [Deploying FlightRadar24's `fr24feed`](#deploying-flightradar24s-fr24feed)
-	- [Already running `fr24feed`?](#already-running-fr24feed)
-	- [New to `fr24feed`?](#new-to-fr24feed)
-	- [Deploying feeder container](#deploying-feeder-container)
+## Introduction
 
-<!-- /TOC -->
+### How to Get Help
 
-***
-
-# Getting Help
-
-You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the #docker-help channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
+You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the `#docker-help` channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
 Furthermore, I welcome any feedback on this document. If you think a section needs better instructions or further explanation, or if anything doesn't work for you, please let me know through the channels above so that I can continue to improve this document.
 
-***
-
-# Why Docker?
+### Why Docker
 
 Mainly for **Isolation**. Dependencies or settings within a container will not affect any installations or configurations on the host computer, or on any other containers that may be running. By using separate containers for different parts of the ADSB reception/decode/submission processes, it means the multiple types and versions of software used for each process will not interfere with each other. Bringing online the ability to feed your ADSB data to another service becomes very simple - just starting another container without having to worry about software conflicts.
 
 Furthermore, the machine running ADSB containers can also function as a Plex Server, an OwnCloud Server, a VM Host etc, meaning that you don't need a separate machine just for feeding ADSB data. This means there's less equipment to break and less power used.
 
-***
-
-# Equipment Needed
+### Equipment Needed
 
 To get started, you'll need:
 
@@ -80,30 +76,26 @@ To get started, you'll need:
   * USB cable to connect the SDR to the computer. I use a 20m active USB cable (similar to [this](https://www.amazon.com/BlueRigger-Female-Active-Extension-Repeater/dp/B005LJKEXS/ref=sr_1_4?keywords=active+usb+cable&qid=1582085965&sr=8-4)) which runs from the Linux computer in my study up into my roof, where the SDR and antenna are located.
   * Coaxial cable to connect the antenna to the SDR. As my SDR is located just below my antenna, I use a "pigtail" similar to [this](https://www.amazon.com/DZS-Elec-Connecting-Coaxial-Extender/dp/B072C6CJBC/ref=sr_1_13?keywords=SMA+to+N+male&qid=1582086024&sr=8-13).
 
-There's a whole bunch of additional equipment that you could purchase and use, such as 1090MHz bandpass filters, amplifiers, etc etc. This is somewhat outside the scope of this document. If you want more information, I'd refer you to: https://flightaware.com/adsb/piaware/build
+There's a whole bunch of additional equipment that you could purchase and use, such as 1090MHz bandpass filters, amplifiers, etc etc. This is somewhat outside the scope of this document. If you want more information, I'd refer you to: <https://flightaware.com/adsb/piaware/build>
 
-***
-
-# Information Needed
+### Information Needed
 
 During this process, you'll need:
 
 * The latitude and longitude of your antenna (to at least five decimal places). To find this, you can either use a GPS, or use maps.google.com to zoom in on the exact spot of your antenna, and click to get the latitude and longitude.
-* The altitude (above sea level) of your antenna. To find this, you can either use a GPS, or use something like https://www.freemaptools.com/elevation-finder.htm to zoom in on the exact spot of your antenna, and then add the distance above ground level your antenna is located.
+* The altitude (above sea level) of your antenna. To find this, you can either use a GPS, or use something like <https://www.freemaptools.com/elevation-finder.htm> to zoom in on the exact spot of your antenna, and then add the distance above ground level your antenna is located.
 
-***
+## Setting up the Host System
 
-# Setting up the Host System
+### Install Docker
 
-## Install Docker
-
-Follow the instructions located here: https://docs.docker.com/install/
+Follow the instructions located here: <https://docs.docker.com/install/>
 
 In short, you should be able to enter the following commands at your shell, which will automate the docker installation process:
 
 ```shell
-$ curl -fsSL https://get.docker.com -o get-docker.sh
-$ sh get-docker.sh
+curl -fsSL https://get.docker.com -o get-docker.sh
+sh get-docker.sh
 ```
 
 After the above installation script finishes running, you should be able to test your docker installation by issuing the command:
@@ -114,7 +106,7 @@ docker run --rm hello-world
 
 You should be presented with the following output:
 
-```
+```text
 Hello from Docker!
 This message shows that your installation appears to be working correctly.
 
@@ -137,9 +129,9 @@ For more examples and ideas, visit:
  https://docs.docker.com/get-started/
 ```
 
-## Install Docker Compose
+### Install Docker Compose
 
-Follow the instructions located here: https://docs.docker.com/compose/install/
+Follow the instructions located here: <https://docs.docker.com/compose/install/>
 
 In short, you should be able to enter the following commands at your shell, which will install the latest version of `docker-compose`:
 
@@ -160,21 +152,21 @@ docker-compose --version
 docker-compose version 1.25.4, build unknown
 ```
 
-## Configure Docker
+### Configure Docker
 
 Before starting any containers, you'll want to configure docker container log rotation. This is important, as without log rotation, each container's log will grow in size until it consumes all the disk space available to `/var/lib/docker/containers`.
 
-To configure docker log rotation, follow the instructions located here: https://success.docker.com/article/how-to-setup-log-rotation-post-installation
+To configure docker log rotation, follow the instructions located here: <https://success.docker.com/article/how-to-setup-log-rotation-post-installation>
 
 It should be noted that on your system the file `/etc/docker/daemon.json` will likely not exist. Just create a new file at that path and proceed with the instructions.
 
-## Blacklist RTL-SDR Kernel Modules
+### Blacklist RTL-SDR Kernel Modules
 
 Before we can plug in our RTLSDR dongle, we need to blacklist the kernel modules for the RTL-SDR USB device from being loaded into the host's kernel and taking ownership of the device.
 
 To do this, create a file /etc/modprobe.d/blacklist-rtl2832.conf containing the following:
 
-```
+```text
 blacklist rtl2832
 blacklist dvb_usb_rtl28xxu
 blacklist rtl2832_sdr
@@ -182,7 +174,7 @@ blacklist rtl2832_sdr
 
 Failure to do this will result in the error below being spammed to the `readsb` container log.
 
-```
+```text
 usb_claim_interface error -6
 rtlsdr: error opening the RTLSDR device: Device or resource busy
 ```
@@ -195,28 +187,25 @@ sudo rmmod dvb_usb_rtl28xxu
 sudo rmmod rtl2832
 ```
 
-***
-
-# Deploying `readsb`
+## Deploying `readsb`
 
 Readsb (Portmanteau of _Read_ ADSB) is a Mode-S/ADSB/TIS decoder for RTLSDR, BladeRF, Modes-Beast and GNS5894 devices. I've created a docker image [`mikenye/readsb`](https://hub.docker.com/r/mikenye/readsb) that contains `readsb` and all of its required prerequisites and libraries. This is the foundation of our ADSB environment, as it receives and decodes the ADSB data, making it available for all other applications.
 
 To do this, perform the following:
 
-
-## Connect RTLSDR dongle
+### Connect RTLSDR dongle
 
 Plug in your RTLSDR dongle.
 
 Run the command `lsusb` and find your radio. It'll look something like this:
 
-```
+```text
 Bus 001 Device 004: ID 0bda:2832 Realtek Semiconductor Corp. RTL2832U DVB-T
 ```
 
 Take note of the *bus number*, and *device number*. In the output above, its *001* and *004* respectively.
 
-## Create a directory to host our `docker-compose.yml` file.
+### Create a directory to host our `docker-compose.yml` file
 
 I'm using `/opt/adsb`.
 
@@ -231,7 +220,7 @@ In your favourite text editor, create a file named `docker-compose.yml`.
 
 Place the following text into it:
 
-```shell
+```yaml
 version: '2.0'
 
 networks:
@@ -287,7 +276,7 @@ So, assuming:
 
 ...then our `docker-compose.yml` file would be as follows:
 
-```shell
+```yaml
 version: '2.0'
 
 networks:
@@ -347,7 +336,7 @@ To explain what's going on in this file:
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
 
-```
+```text
 Creating network “adsb_adsbnet” with the default driver
 Creating volume “adsb_readsbjsondata” with default driver
 Creating readsb
@@ -355,7 +344,7 @@ Creating readsb
 
 We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
 
-```
+```text
 readsb   | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
 readsb   | [s6-init] ensuring user provided files have correct perms...exited 0.
 readsb   | [fix-attrs.d] applying ownership & permissions fixes...
@@ -374,11 +363,11 @@ readsb   | Falling back to buffers in userspace
 
 We can see our container running with the command `docker ps`, see the `adsb_adsbnet` network with the command `docker network ls`, and see the `adsb_readsbjsondata` volume with the command `docker volume ls`.
 
-## Viewing live data from `readsb`
+### Viewing live data from `readsb`
 
 To see the data being received and decoded by our new container, run the command `docker exec -it readsb viewadsb`. This should display a real-time departure-lounge-style screen showing all the aircraft being tracked, for example:
 
-```
+```text
 Hex  Mode Sqwk Flight  Alt  Spd Hdg  Lat   Long  RSSI Msgs Ti |
 ────────────────────────────────────────────────────────────────────────────────
  7C80BF S   3711 JTE834  14650 373 098 -32.113 116.352 -24.0  383 0
@@ -413,17 +402,15 @@ Hex  Mode Sqwk Flight  Alt  Spd Hdg  Lat   Long  RSSI Msgs Ti |
 
 Press CTRL-C to escape this screen.
 
-You should also be able to point your web browser at http://dockerhost:8080/ to view the web interface. At the time of writing this readme (readsb v3.8.1), the webapp is still being actively developed. I was able to get a usable interface with Firefox.
+You should also be able to point your web browser at <http://dockerhost:8080/> to view the web interface. At the time of writing this readme (readsb v3.8.1), the webapp is still being actively developed. I was able to get a usable interface with Firefox.
 
 If you need to bring the environment down (for example, if you need to unplug the RTLSDR USB dongle for maintenance), you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-***
-
-# Deploying adsbexchange.com feeder
+## Deploying adsbexchange.com feeder
 
 [ADSBexchange.com](https://adsbexchange.com/) is a co-op of ADS-B/Mode S/MLAT feeders from around the world, and the world’s largest source of unfiltered flight data.
 
-## Generating a UUID for your receiver
+### Generating a UUID for your receiver
 
 In order to generate a site UUID, initially run the container with the following command:
 
@@ -433,13 +420,13 @@ docker run --rm -it --entrypoint uuidgen mikenye/adsbexchange -t
 
 Take note of the UUID returned.
 
-## Deploying feeder container
+### Deploying adsbexchange.com feeder container
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 
 Append the following lines to the end of the file:
 
-```shell
+```yaml
   adsbx:
     image: mikenye/adsbexchange:latest
     tty: true
@@ -473,7 +460,7 @@ So, assuming:
 
 ...then our `docker-compose.yml` file would be appended with the following:
 
-```shell
+```yaml
   adsbx:
     image: mikenye/adsbexchange:latest
     tty: true
@@ -504,7 +491,7 @@ To explain what's going on in this addition:
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
 
-```
+```text
 readsb is up-to-date
 Creating adsbx
 ```
@@ -513,7 +500,7 @@ You can see from the output above that the `readsb` container was left alone (as
 
 We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. We should now see logs from our newly created `adsbx` container:
 
-```
+```text
 adsbx   | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
 adsbx   | [s6-init] ensuring user provided files have correct perms...exited 0.
 adsbx   | [fix-attrs.d] applying ownership & permissions fixes...
@@ -542,7 +529,7 @@ adsbx   | [mlat-client]     The multilateration server source code is available 
 adsbx   | [mlat-client]     the terms of the Affero GPL (v3 or later). You may obtain
 adsbx   | [mlat-client]     a copy of this server’s source code at the following
 adsbx   | [mlat-client]     location: https://github.com/adsbexchange/mlat-server
-adsbx   | [mlat-client]     
+adsbx   | [mlat-client]
 adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Handshake complete.
 adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020  Compression:    zlib2
 adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020  UDP transport:   disabled
@@ -551,18 +538,15 @@ adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input connected to readsb:30005
 adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input format changed to BEAST, 12MHz clock
 ```
 
-After a few minutes, point your browser at https://adsbexchange.com/myip/. You should see two green smiley faces indicating that you are successfully sending data.
+After a few minutes, point your browser at <https://adsbexchange.com/myip/>. You should see two green smiley faces indicating that you are successfully sending data.
 
-***
-
-# Deploying `piaware`
+## Deploying PiAware
 
 PiAware is a FlightAware client program to securely transmit ADS-B and Mode S data to the commercial entity FlightAware.
 
 I've created a docker image [`mikenye/piaware`](https://hub.docker.com/r/mikenye/piaware) that contains `piaware` and all of its required prerequisites and libraries. This can run standalone (without the `readsb` container), however for flexibility it is recommended to run with `readsb`.
 
-
-## Already running PiAware?
+### Already running PiAware
 
 You'll need your *feeder-id* from your existing feeder.
 
@@ -572,7 +556,7 @@ To get your *feeder-id*, log onto your feeder and issue the command:
 piaware-config -show feeder-id
 ```
 
-## New to PiAware?
+### New to PiAware
 
 If you're already running PiAware and you've followed the steps in the previous command, you can skip this section.
 
@@ -593,7 +577,7 @@ The command will run the container for 30 seconds, which should be ample time fo
 
 For example:
 
-```
+```text
 $ timeout 30 docker run --rm -e LAT=-33.33333 -e LONG=111.11111 mikenye/piaware:latest | grep "my feeder ID"
 Set allow-mlat to yes in /etc/piaware.conf:1
 Set allow-modeac to yes in /etc/piaware.conf:2
@@ -608,15 +592,15 @@ As you can see from the output above, the feeder-id given to us from FlightAware
 
 You'll now want to "claim" this feeder.
 
-To do this, go to: https://flightaware.com/adsb/piaware/claim and follow the instructions there.
+To do this, go to: <https://flightaware.com/adsb/piaware/claim> and follow the instructions there.
 
-## Deploying feeder container
+### Deploying PiAware feeder container
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 
 Append the following lines to the end of the file:
 
-```shell
+```yaml
   piaware:
     image: mikenye/piaware:latest
     tty: true
@@ -638,7 +622,7 @@ Append the following lines to the end of the file:
 
 Be sure to change the following:
 
-* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format <https://en.wikipedia.org/wiki/List_of_tz_database_time_zones.>
 * Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
 * Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
 * Replace `YOURFEEDERID` with the feeder-id from your original receiver or the one you generated in the previous step.
@@ -651,7 +635,7 @@ So, assuming:
 
 ...then our `docker-compose.yml` file would be appended with the following:
 
-```shell
+```yaml
   piaware:
     image: mikenye/piaware:latest
     tty: true
@@ -686,7 +670,7 @@ To explain what's going on in this file:
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the new `piaware` container. You should see the following output:
 
-```
+```text
 readsb is up-to-date
 adsbx is up-to-date
 Creating piaware
@@ -694,7 +678,7 @@ Creating piaware
 
 We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
 
-```
+```text
 piaware         | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
 piaware         | [s6-init] ensuring user provided files have correct perms...exited 0.
 piaware         | [fix-attrs.d] applying ownership & permissions fixes...
@@ -755,20 +739,17 @@ piaware         | 2020-03-06 14:01:32.938810500  [piaware] my feeder ID is acbf1
 
 We can see our container running with the command `docker ps`.
 
-Once running, you can visit http://dockerhost:8081/ to access PiAware Skyview. You can also log onto FlightAware's website and click on the "My ADSB" link at the top of the page, and see your statistics, configure your location, configure your altitude, etc etc.
+Once running, you can visit <http://dockerhost:8081/> to access PiAware Skyview. You can also log onto FlightAware's website and click on the "My ADSB" link at the top of the page, and see your statistics, configure your location, configure your altitude, etc etc.
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-***
-
-# Deploying FlightRadar24's `fr24feed`
+## Deploying FlightRadar24's `fr24feed`
 
 `fr24feed` is a FlightRadar24 client program to securely transmit ADS-B and Mode S data to the commercial entity FlightRadar24.
 
 I've created a docker image [`mikenye/fr24feed`](https://hub.docker.com/r/mikenye/fr24feed) that contains `fr24feed` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
 
-
-## Already running `fr24feed`?
+### Already running `fr24feed`
 
 You'll need your *fr24key* from your existing feeder.
 
@@ -778,7 +759,7 @@ To get your *fr24key*, log onto your feeder and issue the command:
 cat /etc/fr24feed.ini | grep fr24key
 ```
 
-## New to `fr24feed`?
+### New to `fr24feed`
 
 If you're already running `fr24feed` and you've followed the steps in the previous command, you can skip this section.
 
@@ -792,7 +773,7 @@ docker run --rm -it --entrypoint fr24feed mikenye/fr24feed --signup
 
 This will take you through the signup process. At the end of the signup process, you'll be presented with:
 
-```
+```text
 Congratulations! You are now registered and ready to share ADS-B data with Flightradar24.
 + Your sharing key (xxxxxxxxxxxx) has been configured and emailed to you for backup purposes.
 + Your radar id is X-XXXXXXX, please include it in all email communication with us.
@@ -800,13 +781,13 @@ Congratulations! You are now registered and ready to share ADS-B data with Fligh
 
 Take a note of the sharing key, as you'll need it when launching the container.
 
-## Deploying feeder container
+### Deploying `fr24feed` container
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 
 Append the following lines to the end of the file:
 
-```shell
+```yaml
   fr24:
     image: mikenye/fr24feed:latest
     tty: true
@@ -825,7 +806,7 @@ Append the following lines to the end of the file:
 
 Be sure to change the following:
 
-* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format <https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>.
 * Replace `YOURFR24KEY` with the *fr24key* from your original receiver or the one you generated in the previous step.
 
 So, assuming:
@@ -835,7 +816,7 @@ So, assuming:
 
 ...then our `docker-compose.yml` file would be appended with the following:
 
-```shell
+```yaml
   fr24:
     image: mikenye/fr24feed:latest
     tty: true
@@ -865,7 +846,7 @@ To explain what's going on in this file:
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the new `fr24` container. You should see the following output:
 
-```
+```text
 readsb is up-to-date
 adsbx is up-to-date
 piaware is up-to-date
@@ -874,7 +855,7 @@ Creating fr24
 
 We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
 
-```
+```text
 fr24              | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
 fr24              | [s6-init] ensuring user provided files have correct perms...exited 0.
 fr24              | [fix-attrs.d] applying ownership & permissions fixes...
@@ -925,10 +906,8 @@ fr24              | 2020-03-23 16:36:37 | [main][i]MLAT data feed started
 
 We can see our container running with the command `docker ps`.
 
-Once running, you can visit http://dockerhost:8754/ to access the fr24feed web interface. You can also log onto FlightAware's website and click on the your profile button, and then "My data sharing" link to see your statistics.
+Once running, you can visit <http://dockerhost:8754/> to access the fr24feed web interface. You can also log onto FlightAware's website and click on the your profile button, and then "My data sharing" link to see your statistics.
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
 It is worth noting that `fr24feed` is extremely noisy when it comes to logging. If you haven't set up Docker log rotation as outlined earlier, consider doing this, lest your `/var/lib/docker` become full.
-
-***

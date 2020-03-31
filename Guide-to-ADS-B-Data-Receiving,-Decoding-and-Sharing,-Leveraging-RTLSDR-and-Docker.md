@@ -25,6 +25,7 @@ This guide will go through the process to deploy and configure Docker containers
 * [Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker](#guide-to-ads-b-data-reception-decoding--sharing-with-rtlsdr--docker)
   * [Table of Contents](#table-of-contents)
   * [Introduction](#introduction)
+    * [Overview](#overview)
     * [How to Get Help](#how-to-get-help)
     * [Why Docker](#why-docker)
     * [Equipment Needed](#equipment-needed)
@@ -52,6 +53,41 @@ This guide will go through the process to deploy and configure Docker containers
     * [Deploying `fr24feed` container](#deploying-fr24feed-container)
 
 ## Introduction
+
+### Overview
+
+This document aims to guide you through:
+
+* **Receiving** ADSB data with [`readsb`](https://hub.docker.com/r/mikenye/readsb)
+* **Feeding** data to online services using [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange), [`piaware`](https://hub.docker.com/r/mikenye/piaware) and [`fr24feed`](https://hub.docker.com/r/mikenye/fr24feed)
+* **Storing** data in a time series database ([InfluxDB](https://docs.influxdata.com/influxdb/)) using [`piaware-to-influx`](https://hub.docker.com/r/mikenye/piaware-to-influx)
+* **Visualising** data with various tools such as [`tar1090`](https://hub.docker.com/r/mikenye/tar1090), [FlightAirMap](https://hub.docker.com/r/mikenye/flightairmap), [VirtualRadarServer](https://hub.docker.com/r/mikenye/virtualradarserver) and [Grafana](https://grafana.com)
+
+The core set of containers consists of: [`readsb`](https://hub.docker.com/r/mikenye/readsb), [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange), [`piaware`](https://hub.docker.com/r/mikenye/piaware), [`fr24feed`](https://hub.docker.com/r/mikenye/fr24feed) and [`tar1090`](https://hub.docker.com/r/mikenye/tar1090).
+
+These are deployed (in conjunction with RTL-SDR hardware) as follows:
+
+[[images/adsb-docker-flowchart.png]]
+
+* ADS-B transmissions are received bia the 1090MHz antenna and RTL-SDR dongle
+* The RTL-SDR dongle device is mapped through to a `readsb` container, this container has two functions:
+  1. Decode the ADS-B transmissions and makes them available via several protocols (BaseStation, Beast, BeastReduce, raw, VRS)
+  2. Write JSON data containing aircraft locations to a volume `jsondata`
+* There are then three feeder containers:
+  * `piaware` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightAware](https://flightaware.com) service. (It also uses the `jsondata` to allow their "SkyAware" web interface to work, however I recommend using `tar1090` as listed below)
+  * `adsbx` - this container reads Beast protocol data from `readsb` and submits flight data to the [ADSBExchange](https://www.adsbexchange.com) service.
+  * `fr24` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightRadar24](https://www.flightradar24.com) service.
+* Flight data is visualised using `tar1090`, presenting a web interface allowing you to view the flight data received by you set-up in real time.
+
+This is considered the "core" set-up. There are other visualisation packages available (eg: FlightAirMap/VirtualRadarServer/Grafana) that you may wish to consider, however keep in mind that these may require quite a bit more horsepower than a Raspberry Pi can provide. `tar1090` is very lightweight which is why it is recommended here.
+
+All of the containers I list below will run on:
+
+* `linux/amd64` ("modern" Intel/AMD PCs/servers)
+* `linux/arm/v7` (Most Raspberry Pis operating systems)
+* `linux/arm64` (Raspberry Pis running `aarch64` operating systems)
+
+This mix of architectures allows you to run this set-up this on almost any Linux machine.
 
 ### How to Get Help
 

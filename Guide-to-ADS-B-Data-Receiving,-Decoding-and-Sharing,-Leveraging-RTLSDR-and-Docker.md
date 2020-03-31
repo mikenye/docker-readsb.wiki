@@ -38,7 +38,7 @@ This guide will go through the process to deploy and configure Docker containers
   * [Deploying `readsb`](#deploying-readsb)
     * [Connect RTLSDR dongle](#connect-rtlsdr-dongle)
     * [Create a directory to host our `docker-compose.yml` file](#create-a-directory-to-host-our-docker-composeyml-file)
-  * [Create `docker-compose.yml` file](#create-docker-composeyml-file)
+    * [Create `docker-compose.yml` file](#create-docker-composeyml-file)
     * [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
   * [Deploying adsbexchange.com feeder](#deploying-adsbexchangecom-feeder)
     * [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
@@ -51,6 +51,8 @@ This guide will go through the process to deploy and configure Docker containers
     * [Already running `fr24feed`](#already-running-fr24feed)
     * [New to `fr24feed`](#new-to-fr24feed)
     * [Deploying `fr24feed` container](#deploying-fr24feed-container)
+  * [Deploying `tar1090` for improved visualisation](#deploying-tar1090-for-improved-visualisation)
+    * [Deploying `tar1090` container](#deploying-tar1090-container)
 
 ## Introduction
 
@@ -69,14 +71,16 @@ These are deployed (in conjunction with RTL-SDR hardware) as follows:
 
 [[images/adsb-docker-flowchart.png]]
 
+To explain the flowchart above:
+
 * ADS-B transmissions are received bia the 1090MHz antenna and RTL-SDR dongle
 * The RTL-SDR dongle device is mapped through to a `readsb` container, this container has two functions:
   1. Decode the ADS-B transmissions and makes them available via several protocols (BaseStation, Beast, BeastReduce, raw, VRS)
   2. Write JSON data containing aircraft locations to a volume `jsondata`
 * There are then three feeder containers:
-  * `piaware` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightAware](https://flightaware.com) service. (It also uses the `jsondata` to allow their "SkyAware" web interface to work, however I recommend using `tar1090` as listed below)
+  * `piaware` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightAware](https://flightaware.com) service, and get their "Enterprise" feature set in return. (It also uses the `jsondata` to allow their "SkyAware" web interface to work, however I recommend using `tar1090` as listed below)
   * `adsbx` - this container reads Beast protocol data from `readsb` and submits flight data to the [ADSBExchange](https://www.adsbexchange.com) service.
-  * `fr24` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightRadar24](https://www.flightradar24.com) service.
+  * `fr24` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightRadar24](https://www.flightradar24.com) service, and get their "Business Plan" in return.
 * Flight data is visualised using `tar1090`, presenting a web interface allowing you to view the flight data received by you set-up in real time.
 
 This is considered the "core" set-up. There are other visualisation packages available (eg: FlightAirMap/VirtualRadarServer/Grafana) that you may wish to consider, however keep in mind that these may require quite a bit more horsepower than a Raspberry Pi can provide. `tar1090` is very lightweight which is why it is recommended here.
@@ -88,6 +92,15 @@ All of the containers I list below will run on:
 * `linux/arm64` (Raspberry Pis running `aarch64` operating systems)
 
 This mix of architectures allows you to run this set-up this on almost any Linux machine.
+
+I'd like to include other feeders, however in order to do this I need to be able to either:
+
+* Compile their feeder code myself; or
+* Get my hands on pre-build binaries for all three of the aformentioned platforms
+
+Unfortunately not all feeders make their source/binaries available for all platforms.
+
+If there's another feeder you'd like added as a container, please reach out to me via the methods outlined below.
 
 ### How to Get Help
 
@@ -250,7 +263,7 @@ mkdir -p /opt/adsb
 cd /opt/adsb
 ````
 
-## Create `docker-compose.yml` file
+### Create `docker-compose.yml` file
 
 In your favourite text editor, create a file named `docker-compose.yml`.
 
@@ -658,7 +671,7 @@ Append the following lines to the end of the file:
 
 Be sure to change the following:
 
-* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format <https://en.wikipedia.org/wiki/List_of_tz_database_time_zones.>
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
 * Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
 * Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
 * Replace `YOURFEEDERID` with the feeder-id from your original receiver or the one you generated in the previous step.
@@ -775,7 +788,7 @@ piaware         | 2020-03-06 14:01:32.938810500  [piaware] my feeder ID is acbf1
 
 We can see our container running with the command `docker ps`.
 
-Once running, you can visit <http://dockerhost:8081/> to access PiAware Skyview. You can also log onto FlightAware's website and click on the "My ADSB" link at the top of the page, and see your statistics, configure your location, configure your altitude, etc etc.
+Once running, you can visit <http://dockerhost:8081/> to access PiAware's "SkyAware". You can also log onto FlightAware's website and click on the "My ADSB" link at the top of the page, and see your statistics, configure your location, configure your altitude, etc etc.
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
@@ -842,7 +855,7 @@ Append the following lines to the end of the file:
 
 Be sure to change the following:
 
-* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format <https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>.
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
 * Replace `YOURFR24KEY` with the *fr24key* from your original receiver or the one you generated in the previous step.
 
 So, assuming:
@@ -947,3 +960,106 @@ Once running, you can visit <http://dockerhost:8754/> to access the fr24feed web
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
 It is worth noting that `fr24feed` is extremely noisy when it comes to logging. If you haven't set up Docker log rotation as outlined earlier, consider doing this, lest your `/var/lib/docker` become full.
+
+## Deploying `tar1090` for improved visualisation
+
+[`tar1090`](https://github.com/wiedehopf/tar1090) is an excellent tool by [wiedehopf](https://github.com/wiedehopf) that improves on the [`dump1090-fa`](https://github.com/flightaware/dump1090) interface (used by PiAware's "SkyAware").
+
+This is my personal preference for displaying real-time ADS-B information.
+
+### Deploying `tar1090` container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```yaml
+  tar1090:
+    image: mikenye/tar1090:latest
+    tty: true
+    container_name: tar1090
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+    networks:
+      - adsbnet
+    ports:
+      - 8078:80
+```
+
+Be sure to change the following:
+
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+
+So, assuming:
+
+* Our timezone is `Australia/Perth`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```yaml
+  tar1090:
+    image: mikenye/tar1090:latest
+    tty: true
+    container_name: tar1090
+    restart: always
+    environment:
+      - TZ=Australia/Perth
+      - BEASTHOST=readsb
+    networks:
+      - adsbnet
+    ports:
+      - 8078:80
+```
+
+To explain what's going on in this file:
+
+* We're creating a container called `tar1090`, from the image `mikenye/tar1090:latest`.
+* We're passing through TCP port `8078` on the host to port `80` on the container, so we can get to the `tar1090` web interface at `http://dockerhost:8078/`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're passing several environment variables to the container:
+  * `TZ=Australia/Perth` to tell the container our timezone.
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
+
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `tar1090` container. You should see the following output:
+
+```text
+readsb is up-to-date
+adsbx is up-to-date
+piaware is up-to-date
+fr24 is up-to-date
+Creating tar1090
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```text
+tar1090           | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+tar1090           | [s6-init] ensuring user provided files have correct perms...exited 0.
+tar1090           | [fix-attrs.d] applying ownership & permissions fixes...
+tar1090           | [fix-attrs.d] done.
+tar1090           | [cont-init.d] executing container initialization scripts...
+tar1090           | [cont-init.d] 01-tar1090-update: executing...
+tar1090           | tar1090 database version: fed120f
+tar1090           | tar1090 version: e4f6b2b
+tar1090           | [cont-init.d] 01-tar1090-update: exited 0.
+tar1090           | [cont-init.d] 02-tar1090-copy: executing...
+tar1090           | [cont-init.d] 02-tar1090-copy: exited 0.
+tar1090           | [cont-init.d] 03-tar1090-configure: executing...
+tar1090           | [cont-init.d] 03-tar1090-configure: exited 0.
+tar1090           | [cont-init.d] 04-tar1090-gzip: executing...
+tar1090           | [cont-init.d] 04-tar1090-gzip: exited 0.
+tar1090           | [cont-init.d] done.
+tar1090           | [services.d] starting services
+tar1090           | [readsb] Tue Mar 31 22:35:13 2020 AWST  Mictronics v3.8.2 starting up.
+tar1090           | [readsb] Net-only mode, no SDR device or file open.
+tar1090           | [services.d] done.
+tar1090           | [readsb] Beast TCP input: Connection established: readsb (172.22.7.8) port 30005
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can visit <http://dockerhost:8078/> to access the `tar1090` web interface.
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.

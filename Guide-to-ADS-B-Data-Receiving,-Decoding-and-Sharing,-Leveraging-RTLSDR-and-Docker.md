@@ -24,6 +24,7 @@ This guide will go through the process to deploy and configure Docker containers
 
 * [Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker](#guide-to-ads-b-data-reception-decoding--sharing-with-rtlsdr--docker)
   * [Table of Contents](#table-of-contents)
+  * [Dedication](#dedication)
   * [Introduction](#introduction)
     * [Overview](#overview)
     * [How to Get Help](#how-to-get-help)
@@ -40,19 +41,29 @@ This guide will go through the process to deploy and configure Docker containers
     * [Create a directory to host our `docker-compose.yml` file](#create-a-directory-to-host-our-docker-composeyml-file)
     * [Create `docker-compose.yml` file](#create-docker-composeyml-file)
     * [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
-  * [Deploying adsbexchange.com feeder](#deploying-adsbexchangecom-feeder)
+  * [Deploying `tar1090` for improved visualisation](#deploying-tar1090-for-improved-visualisation)
+    * [Deploying `tar1090` container](#deploying-tar1090-container)
+  * [Feeding adsbexchange.com](#feeding-adsbexchangecom)
     * [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
     * [Deploying adsbexchange.com feeder container](#deploying-adsbexchangecom-feeder-container)
-  * [Deploying PiAware](#deploying-piaware)
+  * [Feeding FlightAware](#feeding-flightaware)
     * [Already running PiAware](#already-running-piaware)
     * [New to PiAware](#new-to-piaware)
     * [Deploying PiAware feeder container](#deploying-piaware-feeder-container)
-  * [Deploying FlightRadar24's `fr24feed`](#deploying-flightradar24s-fr24feed)
+  * [Feeding FlightRadar24](#feeding-flightradar24)
     * [Already running `fr24feed`](#already-running-fr24feed)
     * [New to `fr24feed`](#new-to-fr24feed)
     * [Deploying `fr24feed` container](#deploying-fr24feed-container)
-  * [Deploying `tar1090` for improved visualisation](#deploying-tar1090-for-improved-visualisation)
-    * [Deploying `tar1090` container](#deploying-tar1090-container)
+  * [Feeding AirNav RadarBox](#feeding-airnav-radarbox)
+    * [Already running `rbfeeder`](#already-running-rbfeeder)
+    * [New to `rbfeeder`](#new-to-rbfeeder)
+    * [Deploying `rbfeeder` container](#deploying-rbfeeder-container)
+
+## Dedication
+
+One day I arrived at work, sat down at my desk, probably sighed and looked wistfully into the distance as I thought about getting my morning coffee. My good friend and work colleague Jay wheeled his chair over. "I've got you something!" he said enthusiastically whilst placing a small cardboard box on the edge of my desk, completely out of the blue. "What is this?" I suspiciously said while sizing him up as I opened the box. Inside the box was a FlightAware Pro-Stick Blue with an antenna! This thoughtful gift spurred my somewhat unhealthy obsession with flight tracking.
+
+Thanks Jay. You're a good bloke.
 
 ## Introduction
 
@@ -455,7 +466,110 @@ You should also be able to point your web browser at <http://dockerhost:8080/> t
 
 If you need to bring the environment down (for example, if you need to unplug the RTLSDR USB dongle for maintenance), you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-## Deploying adsbexchange.com feeder
+## Deploying `tar1090` for improved visualisation
+
+[`tar1090`](https://github.com/wiedehopf/tar1090) is an excellent tool by [wiedehopf](https://github.com/wiedehopf) that improves on the [`dump1090-fa`](https://github.com/flightaware/dump1090) interface (used by PiAware's "SkyAware").
+
+This is my personal preference for displaying real-time ADS-B information.
+
+### Deploying `tar1090` container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```yaml
+  tar1090:
+    image: mikenye/tar1090:latest
+    tty: true
+    container_name: tar1090
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+    networks:
+      - adsbnet
+    ports:
+      - 8078:80
+```
+
+Be sure to change the following:
+
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+
+So, assuming:
+
+* Our timezone is `Australia/Perth`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```yaml
+  tar1090:
+    image: mikenye/tar1090:latest
+    tty: true
+    container_name: tar1090
+    restart: always
+    environment:
+      - TZ=Australia/Perth
+      - BEASTHOST=readsb
+    networks:
+      - adsbnet
+    ports:
+      - 8078:80
+```
+
+To explain what's going on in this file:
+
+* We're creating a container called `tar1090`, from the image `mikenye/tar1090:latest`.
+* We're passing through TCP port `8078` on the host to port `80` on the container, so we can get to the `tar1090` web interface at `http://dockerhost:8078/`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're passing several environment variables to the container:
+  * `TZ=Australia/Perth` to tell the container our timezone.
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
+
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `tar1090` container. You should see the following output:
+
+```text
+readsb is up-to-date
+adsbx is up-to-date
+piaware is up-to-date
+fr24 is up-to-date
+Creating tar1090
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```text
+tar1090           | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+tar1090           | [s6-init] ensuring user provided files have correct perms...exited 0.
+tar1090           | [fix-attrs.d] applying ownership & permissions fixes...
+tar1090           | [fix-attrs.d] done.
+tar1090           | [cont-init.d] executing container initialization scripts...
+tar1090           | [cont-init.d] 01-tar1090-update: executing...
+tar1090           | tar1090 database version: fed120f
+tar1090           | tar1090 version: e4f6b2b
+tar1090           | [cont-init.d] 01-tar1090-update: exited 0.
+tar1090           | [cont-init.d] 02-tar1090-copy: executing...
+tar1090           | [cont-init.d] 02-tar1090-copy: exited 0.
+tar1090           | [cont-init.d] 03-tar1090-configure: executing...
+tar1090           | [cont-init.d] 03-tar1090-configure: exited 0.
+tar1090           | [cont-init.d] 04-tar1090-gzip: executing...
+tar1090           | [cont-init.d] 04-tar1090-gzip: exited 0.
+tar1090           | [cont-init.d] done.
+tar1090           | [services.d] starting services
+tar1090           | [readsb] Tue Mar 31 22:35:13 2020 AWST  Mictronics v3.8.2 starting up.
+tar1090           | [readsb] Net-only mode, no SDR device or file open.
+tar1090           | [services.d] done.
+tar1090           | [readsb] Beast TCP input: Connection established: readsb (172.22.7.8) port 30005
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can visit <http://dockerhost:8078/> to access the `tar1090` web interface.
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
+## Feeding adsbexchange.com
 
 [ADSBexchange.com](https://adsbexchange.com/) is a co-op of ADS-B/Mode S/MLAT feeders from around the world, and the world’s largest source of unfiltered flight data.
 
@@ -589,11 +703,13 @@ adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input format changed to BEAST, 
 
 After a few minutes, point your browser at <https://adsbexchange.com/myip/>. You should see two green smiley faces indicating that you are successfully sending data.
 
-## Deploying PiAware
+## Feeding FlightAware
 
-PiAware is a FlightAware client program to securely transmit ADS-B and Mode S data to the commercial entity FlightAware.
+PiAware is a FlightAware client program to securely transmit ADS-B and Mode S data to the commercial entity [FlightAware](https://flightaware.com).
 
-I've created a docker image [`mikenye/piaware`](https://hub.docker.com/r/mikenye/piaware) that contains `piaware` and all of its required prerequisites and libraries. This can run standalone (without the `readsb` container), however for flexibility it is recommended to run with `readsb`.
+In exchange for your data, FlightAware will give you an Enterprise Membership. If this is something of interest, you may wish to feed your data to them.
+
+The docker image [`mikenye/piaware`](https://hub.docker.com/r/mikenye/piaware) contains `piaware` and all of its required prerequisites and libraries. This can run standalone (without the `readsb` container), however for flexibility it is recommended to run with `readsb`.
 
 ### Already running PiAware
 
@@ -792,9 +908,11 @@ Once running, you can visit <http://dockerhost:8081/> to access PiAware's "SkyAw
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
-## Deploying FlightRadar24's `fr24feed`
+## Feeding FlightRadar24
 
-`fr24feed` is a FlightRadar24 client program to securely transmit ADS-B and Mode S data to the commercial entity FlightRadar24.
+`fr24feed` is a FlightRadar24 client program to securely transmit ADS-B and Mode S data to the commercial entity [FlightRadar24](https://www.flightradar24.com).
+
+In exchange for your data, FlightAware will give you a Business Plan. If this is something of interest, you may wish to feed your data to them.
 
 I've created a docker image [`mikenye/fr24feed`](https://hub.docker.com/r/mikenye/fr24feed) that contains `fr24feed` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
 
@@ -961,105 +1079,210 @@ If you need to bring the environment down, you can issue the command `docker-com
 
 It is worth noting that `fr24feed` is extremely noisy when it comes to logging. If you haven't set up Docker log rotation as outlined earlier, consider doing this, lest your `/var/lib/docker` become full.
 
-## Deploying `tar1090` for improved visualisation
+## Feeding AirNav RadarBox
 
-[`tar1090`](https://github.com/wiedehopf/tar1090) is an excellent tool by [wiedehopf](https://github.com/wiedehopf) that improves on the [`dump1090-fa`](https://github.com/flightaware/dump1090) interface (used by PiAware's "SkyAware").
+`rbfeeder` is a RadarBox client program to transmit ADS-B and Mode S data to the commercial entity [RadarBox](https://www.radarbox.com).
 
-This is my personal preference for displaying real-time ADS-B information.
+In exchange for your data, RadarBox will give you a Business Plan. If this is something of interest, you may wish to feed your data to them.
 
-### Deploying `tar1090` container
+Personally, I really like their visualisation. Overlaying the flight data with precipitation and cloud cover look fantastic.
+
+The docker image [`mikenye/radarbox`](https://hub.docker.com/r/mikenye/radarbox) contains `rbfeeder` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
+
+### Already running `rbfeeder`
+
+You'll need your *sharing key* from your existing feeder.
+
+To get your *sharing key*, log onto your feeder and issue the command:
+
+```shell
+rbfeeder --showkey --no-start
+```
+
+### New to `rbfeeder`
+
+If you're already running `rbfeeder` and you've followed the steps in the previous command, you can skip this section.
+
+You'll need a *sharing key*. To get one, you can temporarily run the container, to allow it to communicate with the RadarBox servers generate a new sharing key.
+
+Run the command:
+
+```shell
+timeout 300s docker run \
+    --rm \
+    -it \
+    -e BEASTHOST=YOURBEASTHOST \
+    -e LAT=YOURLATITUDE \
+    -e LONG=YOURLONGITUDE \
+    -e ALT=YOURALTITUDE \
+    mikenye/radarbox
+```
+
+Be sure to change the following:
+
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude of your antenna in metres
+* Replace `YOURBEASTHOST` with the IP address of your readsb instance (you may need to include `--network=<network>`, you can find your ADSB network with `docker network ls`)
+
+The command will run the container for 5 minutes, which should be ample time for the container to receive a sharing key.
+
+For example:
+
+```text
+$ timeout 300s docker run --rm -it -e BEASTHOST=192.168.69.35 -e LAT=-31.897798 -e LONG=115.92858 -e ALT=90m mikenye/radarbox
+[s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+[s6-init] ensuring user provided files have correct perms...exited 0.
+[fix-attrs.d] applying ownership & permissions fixes...
+[fix-attrs.d] done.
+[cont-init.d] executing container initialization scripts...
+[cont-init.d] 01-rbfeeder: executing...
+WARNING: TZ environment variable not set
+
+WARNING: SHARING_KEY environment variable was not set!
+Please make sure you note down the key generated.
+Pass the key as environment var SHARING_KEY on next launch!
+
+[cont-init.d] 01-rbfeeder: exited 0.
+[cont-init.d] done.
+[services.d] starting services
+[services.d] done.
+[rbfeeder] [2020-04-03 08:57:39]  Starting RBFeeder Version 0.2.6 (build 20180313082038)
+[rbfeeder] [2020-04-03 08:57:39]  Using configuration file: /etc/rbfeeder.ini
+[rbfeeder] [2020-04-03 08:57:39]  Network-mode enabled.
+[rbfeeder] [2020-04-03 08:57:39]                Remote host to fetch data: 172.99.7.4
+[rbfeeder] [2020-04-03 08:57:39]                Remote port: 30005
+[rbfeeder] [2020-04-03 08:57:39]                Remote protocol: BEAST
+[rbfeeder] [2020-04-03 08:57:39]  System: raspberry
+[rbfeeder] [2020-04-03 08:57:39]  Start date/time: 2020-04-03 08:57:39
+[rbfeeder] [2020-04-03 08:57:39]  Socket for ANRB created. Waiting for connections on port 32088
+[rbfeeder] [2020-04-03 08:57:41]  Connection established.
+[rbfeeder] [2020-04-03 08:57:41]  Empty sharing key. We will try to create a new one for you!
+[rbfeeder] [2020-04-03 08:57:42]  Your new key is g45643ab345af3c5d5g923a99ffc0de9. Please save this key for future use. You will have to know this key to link this receiver to your account in RadarBox24.com. This key is also saved in configuration file (/etc/rbfeeder.ini)
+```
+
+As you can see from the output above, the sharing key given to us from FlightAware is `g45643ab345af3c5d5g923a99ffc0de9`.
+
+You should now claim your receiver:
+
+1. Go to <https://www.radarbox.com/>
+2. Create an account or sign in
+3. Claim your receiver by visiting <https://www.radarbox.com/raspberry-pi/claim> and following the instructions
+
+### Deploying `rbfeeder` container
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 
 Append the following lines to the end of the file:
 
 ```yaml
-  tar1090:
-    image: mikenye/tar1090:latest
+  rbfeeder:
+    image: mikenye/radarbox:latest
     tty: true
-    container_name: tar1090
+    container_name: rbfeeder
     restart: always
     environment:
       - TZ=YOURTIMEZONE
       - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE
+      - SHARING_KEY=YOURSHARINGKEY
     networks:
       - adsbnet
-    ports:
-      - 8078:80
 ```
 
 Be sure to change the following:
 
 * Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude of your antenna in metres
+* Replace `YOURSHARINGKEY` with the *fr24key* from your original receiver or the one you generated in the previous step.
 
 So, assuming:
 
+* Our latitude is -33.33333, longitude is 111.11111 and altitude is 90m
 * Our timezone is `Australia/Perth`
+* Our sharing key is `g45643ab345af3c5d5g923a99ffc0de9`
 
 ...then our `docker-compose.yml` file would be appended with the following:
 
 ```yaml
-  tar1090:
-    image: mikenye/tar1090:latest
+  rbfeeder:
+    image: mikenye/radarbox:latest
     tty: true
-    container_name: tar1090
+    container_name: rbfeeder
     restart: always
     environment:
       - TZ=Australia/Perth
       - BEASTHOST=readsb
+      - LAT=-33.33333
+      - LONG=111.11111
+      - ALT=90
+      - SHARING_KEY=g45643ab345af3c5d5g923a99ffc0de9
     networks:
       - adsbnet
-    ports:
-      - 8078:80
 ```
 
 To explain what's going on in this file:
 
-* We're creating a container called `tar1090`, from the image `mikenye/tar1090:latest`.
-* We're passing through TCP port `8078` on the host to port `80` on the container, so we can get to the `tar1090` web interface at `http://dockerhost:8078/`.
+* We're creating a container called `rbfeeder`, from the image `mikenye/radarbox:latest`.
 * We're connecting the container to the docker network `adsbnet`.
 * We're passing several environment variables to the container:
   * `TZ=Australia/Perth` to tell the container our timezone.
   * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
-
-Once the file is created, issue the command `docker-compose up -d` to bring up the new `tar1090` container. You should see the following output:
+  * `LAT=-33.33333`, `LONG=111.11111` and `ALT=90` to specify our antenna location.
+  * `SHARING_KEY=g45643ab345af3c5d5g923a99ffc0de9` to specify our sharing key.
+  
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `rbfeeder` container. You should see the following output:
 
 ```text
 readsb is up-to-date
 adsbx is up-to-date
 piaware is up-to-date
 fr24 is up-to-date
-Creating tar1090
+Creating rbfeeder
 ```
 
 We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
 
 ```text
-tar1090           | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
-tar1090           | [s6-init] ensuring user provided files have correct perms...exited 0.
-tar1090           | [fix-attrs.d] applying ownership & permissions fixes...
-tar1090           | [fix-attrs.d] done.
-tar1090           | [cont-init.d] executing container initialization scripts...
-tar1090           | [cont-init.d] 01-tar1090-update: executing...
-tar1090           | tar1090 database version: fed120f
-tar1090           | tar1090 version: e4f6b2b
-tar1090           | [cont-init.d] 01-tar1090-update: exited 0.
-tar1090           | [cont-init.d] 02-tar1090-copy: executing...
-tar1090           | [cont-init.d] 02-tar1090-copy: exited 0.
-tar1090           | [cont-init.d] 03-tar1090-configure: executing...
-tar1090           | [cont-init.d] 03-tar1090-configure: exited 0.
-tar1090           | [cont-init.d] 04-tar1090-gzip: executing...
-tar1090           | [cont-init.d] 04-tar1090-gzip: exited 0.
-tar1090           | [cont-init.d] done.
-tar1090           | [services.d] starting services
-tar1090           | [readsb] Tue Mar 31 22:35:13 2020 AWST  Mictronics v3.8.2 starting up.
-tar1090           | [readsb] Net-only mode, no SDR device or file open.
-tar1090           | [services.d] done.
-tar1090           | [readsb] Beast TCP input: Connection established: readsb (172.22.7.8) port 30005
+rbfeeder          | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+rbfeeder          | [s6-init] ensuring user provided files have correct perms...exited 0.
+rbfeeder          | [fix-attrs.d] applying ownership & permissions fixes...
+rbfeeder          | [fix-attrs.d] done.
+rbfeeder          | [cont-init.d] executing container initialization scripts...
+rbfeeder          | [cont-init.d] 01-rbfeeder: executing...
+rbfeeder          | [cont-init.d] 01-rbfeeder: exited 0.
+rbfeeder          | [cont-init.d] done.
+rbfeeder          | [services.d] starting services
+rbfeeder          | [services.d] done.
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Starting RBFeeder Version 0.2.6 (build 20180313082038)
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Using configuration file: /etc/rbfeeder.ini
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Network-mode enabled.
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote host to fetch data: 172.99.7.4
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote port: 30005
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote protocol: BEAST
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  System: raspberry
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Start date/time: 2020-04-03 08:19:34
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Socket for ANRB created. Waiting for connections on port 32088
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:36]  Connection established.
+rbfeeder          | [rbfeeder] [2020-04-03 08:19:46]  Could not start connection. Timeout.
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:04]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:04]  Packets sent in the last 30 seconds: 0, Total packets sent since startup: 0
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:16]  Connection established.
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:17]  Connection with RadarBox24 server OK! Key accepted by server.
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:35]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-03 08:20:35]  Packets sent in the last 30 seconds: 93, Total packets sent since startup: 93
+rbfeeder          | [rbfeeder] [2020-04-03 08:21:06]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-03 08:21:06]  Packets sent in the last 30 seconds: 164, Total packets sent since startup: 257
 ```
 
 We can see our container running with the command `docker ps`.
 
-Once running, you can visit <http://dockerhost:8078/> to access the `tar1090` web interface.
+Once running, you can visit the RadarBox website, and go to "Account" > "Stations" and click your station to see your live data.
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
+It is worth noting that `rbfeeder` is extremely noisy when it comes to logging. If you haven't set up Docker log rotation as outlined earlier, consider doing this, lest your `/var/lib/docker` become full.

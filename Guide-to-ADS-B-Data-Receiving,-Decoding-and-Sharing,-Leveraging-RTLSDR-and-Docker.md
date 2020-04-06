@@ -1257,26 +1257,45 @@ rbfeeder          | [cont-init.d] 01-rbfeeder: executing...
 rbfeeder          | [cont-init.d] 01-rbfeeder: exited 0.
 rbfeeder          | [cont-init.d] done.
 rbfeeder          | [services.d] starting services
+rbfeeder          | [mlat-client] Delaying mlat-client startup until rbfeeder receives station sn...
 rbfeeder          | [services.d] done.
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Starting RBFeeder Version 0.2.6 (build 20180313082038)
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Using configuration file: /etc/rbfeeder.ini
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Network-mode enabled.
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote host to fetch data: 172.99.7.4
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote port: 30005
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]            Remote protocol: BEAST
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  System: raspberry
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Start date/time: 2020-04-03 08:19:34
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:34]  Socket for ANRB created. Waiting for connections on port 32088
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:36]  Connection established.
-rbfeeder          | [rbfeeder] [2020-04-03 08:19:46]  Could not start connection. Timeout.
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:04]  ******** Statistics updated every 30 seconds ********
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:04]  Packets sent in the last 30 seconds: 0, Total packets sent since startup: 0
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:16]  Connection established.
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:17]  Connection with RadarBox24 server OK! Key accepted by server.
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:35]  ******** Statistics updated every 30 seconds ********
-rbfeeder          | [rbfeeder] [2020-04-03 08:20:35]  Packets sent in the last 30 seconds: 93, Total packets sent since startup: 93
-rbfeeder          | [rbfeeder] [2020-04-03 08:21:06]  ******** Statistics updated every 30 seconds ********
-rbfeeder          | [rbfeeder] [2020-04-03 08:21:06]  Packets sent in the last 30 seconds: 164, Total packets sent since startup: 257
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  Starting RBFeeder Version 0.2.6 (build 20180313082038)
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  Using configuration file: /etc/rbfeeder.ini
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  Network-mode enabled.
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]            Remote host to fetch data: 172.99.7.4
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]            Remote port: 30005
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]            Remote protocol: BEAST
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  System: raspberry
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  Start date/time: 2020-04-06 05:12:28
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:28]  Socket for ANRB created. Waiting for connections on port 32088
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:29]  Connection established.
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:40]  Could not start connection. Timeout.
+rbfeeder          | [mlat-client] Delaying mlat-client startup until rbfeeder receives station sn...
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:58]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-06 05:12:58]  Packets sent in the last 30 seconds: 0, Total packets sent since startup: 0
+rbfeeder          | [rbfeeder] [2020-04-06 05:13:10]  Connection established.
+rbfeeder          | [rbfeeder] [2020-04-06 05:13:11]  Connection with RadarBox24 server OK! Key accepted by server.
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:28 2020 mlat-client 0.2.11 starting up
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020 Connected to multilateration server at mlat1.rb24.com:40900, handshaking
+rbfeeder          | [rbfeeder] [2020-04-06 05:13:29]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-06 05:13:29]  Packets sent in the last 30 seconds: 87, Total packets sent since startup: 87
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020 Server says:
+rbfeeder          | [mlat-client]
+rbfeeder          | [mlat-client]         AirNAv Server
+rbfeeder          | [mlat-client]
+rbfeeder          | [mlat-client]         The multilateration server source code is available under
+rbfeeder          | [mlat-client]         the terms of the Affero GPL (v3 or later). You may obtain
+rbfeeder          | [mlat-client]         a copy of this server's source code at the following
+rbfeeder          | [mlat-client]         location: https://github.com/mutability/mlat-server
+rbfeeder          | [mlat-client]
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020 Handshake complete.
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020   Compression:       zlib2
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020   UDP transport:     disabled
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020   Split sync:        disabled
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020 Input connected to readsb:30005
+rbfeeder          | [mlat-client] Mon Apr  6 05:13:29 2020 Input format changed to BEAST, 12MHz clock
+rbfeeder          | [rbfeeder] [2020-04-06 05:14:00]  ******** Statistics updated every 30 seconds ********
+rbfeeder          | [rbfeeder] [2020-04-06 05:14:00]  Packets sent in the last 30 seconds: 148, Total packets sent since startup: 235
 ```
 
 We can see our container running with the command `docker ps`.

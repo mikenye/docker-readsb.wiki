@@ -85,11 +85,9 @@ These are deployed (in conjunction with RTL-SDR hardware) as follows:
 To explain the flowchart above:
 
 * ADS-B transmissions are received bia the 1090MHz antenna and RTL-SDR dongle
-* The RTL-SDR dongle device is mapped through to a `readsb` container, this container has two functions:
-  1. Decode the ADS-B transmissions and makes them available via several protocols (BaseStation, Beast, BeastReduce, raw, VRS)
-  2. Write JSON data containing aircraft locations to a volume `jsondata`
+* The RTL-SDR dongle device is mapped through to a `readsb` container, this container's function is to decode the ADS-B transmissions and makes them available via several protocols (BaseStation, Beast, BeastReduce, raw, VRS)
 * There are then three feeder containers:
-  * `piaware` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightAware](https://flightaware.com) service, and get their "Enterprise" feature set in return. (It also uses the `jsondata` to allow their "SkyAware" web interface to work, however I recommend using `tar1090` as listed below)
+  * `piaware` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightAware](https://flightaware.com) service, and get their "Enterprise" feature set in return.
   * `adsbx` - this container reads Beast protocol data from `readsb` and submits flight data to the [ADSBExchange](https://www.adsbexchange.com) service.
   * `fr24` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightRadar24](https://www.flightradar24.com) service, and get their "Business Plan" in return.
 * Flight data is visualised using `tar1090`, presenting a web interface allowing you to view the flight data received by you set-up in real time.
@@ -380,7 +378,7 @@ To explain what's going on in this file:
   * `--device-type=rtlsdr` to inform `readsb` to look for an RTLSDR device
   * `--lat=-33.33333` to inform `readsb` of the antenna's latitude
   * `--lon=111.11111` to inform `readsb` of the antenna's longitude
-  * `--write-json=/var/run/readsb` to inform `readsb` to output JSON data to `/var/run/readsb` (our mounted docker volume)
+  * `--write-json=/var/run/readsb` to inform `readsb` to output JSON data to `/var/run/readsb` (for the web interface to function correctly)
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
 

@@ -58,6 +58,10 @@ This guide will go through the process to deploy and configure Docker containers
     * [Already running `rbfeeder`](#already-running-rbfeeder)
     * [New to `rbfeeder`](#new-to-rbfeeder)
     * [Deploying `rbfeeder` container](#deploying-rbfeeder-container)
+  * [Feeding PlaneFinder](#feeding-planefinder)
+    * [Already running `pfclient`](#already-running-pfclient)
+    * [New to `pfclient`](#new-to-pfclient)
+    * [Deploying `pfclient` container](#deploying-pfclient-container)
 
 ## Dedication
 
@@ -1285,3 +1289,181 @@ Once running, you can visit the RadarBox website, and go to "Account" > "Station
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 
 It is worth noting that `rbfeeder` is extremely noisy when it comes to logging. If you haven't set up Docker log rotation as outlined earlier, consider doing this, lest your `/var/lib/docker` become full.
+
+## Feeding PlaneFinder
+
+`pfclient` is a PlaneFinder client program to transmit ADS-B and Mode S data to the commercial entity [PlaneFinder](https://planefinder.net).
+
+In exchange for your data, RadarBox will give you a "Gifted Sharer Subscription". If this is something of interest, you may wish to feed your data to them.
+
+The docker image [`mikenye/planefinder`](https://hub.docker.com/r/mikenye/planefinder) contains `pfclient` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
+
+### Already running `pfclient`
+
+You'll need your *share code* from your existing feeder.
+
+To get your *share code*, log into your planefinder.net account, and go to "Your Receivers". Your share code will be listed next to your existing receiver.
+
+You will need to make sure your existing receiver is shutdown prior to continuing.
+
+### New to `pfclient`
+
+If you're already running `pfclient` and you've followed the steps in the previous command, you can skip this section.
+
+You'll need a *share code*. In order to obtain a PlaneFinder Share Code, we will start a temporary container running `pfclient`, which will run through a configuration wizard and generate a share code.
+
+Run the command:
+
+```shell
+docker run \
+    --rm \
+    -it \
+    --name pfclient_temp \
+    --entrypoint pfclient \
+    -p 30053:30053 \
+    mikenye/planefinder
+```
+
+Once the container has started, you should see a message such as:
+
+```text
+2020-04-11 06:45:25.823307 [-] We were unable to locate a configuration file and have entered configuration mode by default. Please visit: http://172.22.7.12:30053 to complete configuration.
+```
+
+At this point, open a web browser and go to <http://dockerhost:30053>. Replace `dockerhost` with the IP address of your host running Docker. You won't be able to use the URL given in the log output, as the IP address given will be the private IP of the docker container.
+
+In your browser, go through the configuration wizard. When finished, you'll be given a PlaneFinder Share Code. Save this in safe place.
+
+You can now kill the container by pressing `CTRL-C`.
+
+You should now claim your receiver:
+
+1. Go to <https://www.planefinder.net/>
+2. Create an account and/or sign in
+3. Go to "Account" > "Manage Receivers"
+4. Click "Add receiver" and enter your share code when prompted
+
+### Deploying `pfclient` container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```yaml
+  pfclient:
+    image: mikenye/planefinder:latest
+    tty: true
+    container_name: pfclient
+    restart: always
+    ports:
+      - 30053:30053
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - SHARECODE=YOURSHARECODE
+    networks:
+      - adsbnet
+```
+
+Be sure to change the following:
+
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude of your antenna in metres
+* Replace `YOURSHARECODE` with the *share code* from your original receiver or the one you generated in the previous step.
+
+So, assuming:
+
+* Our latitude is -33.33333, longitude is 111.11111 and altitude is 90m
+* Our timezone is `Australia/Perth`
+* Our share code is `zg84632abhf231`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```yaml
+  pfclient:
+    image: mikenye/planefinder:latest
+    tty: true
+    container_name: pfclient
+    restart: always
+    ports:
+      - 30053:30053
+    environment:
+      - TZ=Australia/Perth
+      - BEASTHOST=readsb
+      - LAT=-33.33333
+      - LONG=111.11111
+      - SHARECODE=zg84632abhf231
+    networks:
+      - adsbnet
+```
+
+To explain what's going on in this file:
+
+* We're creating a container called `pfclient`, from the image `mikenye/planefeeder:latest`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're passing several environment variables to the container:
+  * `TZ=Australia/Perth` to tell the container our timezone.
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
+  * `LAT=-33.33333` and `LONG=111.11111` to specify our antenna location.
+  * `SHARECODE=zg84632abhf231` to specify our sharing key.
+  
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `pfclient` container. You should see the following output:
+
+```text
+readsb is up-to-date
+adsbx is up-to-date
+piaware is up-to-date
+fr24 is up-to-date
+rbfeeder is up-to-date
+Creating pfclient
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```text
+pfclient          | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+pfclient          | [s6-init] ensuring user provided files have correct perms...exited 0.
+pfclient          | [fix-attrs.d] applying ownership & permissions fixes...
+pfclient          | [fix-attrs.d] done.
+pfclient          | [cont-init.d] executing container initialization scripts...
+pfclient          | [cont-init.d] 01-pfclient: executing...
+pfclient          | [cont-init.d] 01-pfclient: exited 0.
+pfclient          | [cont-init.d] done.
+pfclient          | [services.d] starting services
+pfclient          | [services.d] done.
+pfclient          | 2020-04-11 09:14:33.361261 [-] pfclient (4.1.1 i386) started with the following options:
+pfclient          | 2020-04-11 09:14:33.361432 [-]      connection_type = 1
+pfclient          | 2020-04-11 09:14:33.361437 [-]      tcp_address = readsb
+pfclient          | 2020-04-11 09:14:33.361440 [-]      tcp_port = 30005
+pfclient          | 2020-04-11 09:14:33.361442 [-]      data_format = 1
+pfclient          | 2020-04-11 09:14:33.361445 [-]      aircraft_timeout = 30
+pfclient          | 2020-04-11 09:14:33.361448 [-]      select_timeout = 10
+pfclient          | 2020-04-11 09:14:33.361450 [-]      web_server_port = 30053
+pfclient          | 2020-04-11 09:14:33.361454 [-]      user_latitude = -33.33333
+pfclient          | 2020-04-11 09:14:33.361458 [-]      user_longitude = 111.11111
+pfclient          | 2020-04-11 09:14:33.361539 [V] Performing NTP sync (1.planefinder.pool.ntp.org)...
+pfclient          | 2020-04-11 09:14:33.361679 [-] Web server is now listening on: http://172.99.7.64:30053
+pfclient          | 2020-04-11 09:14:33.361698 [-] Echo port is now listening on: 172.99.7.64:30054
+pfclient          | 2020-04-11 09:14:33.362179 [-] TCP connection established: readsb:30005
+pfclient          | 2020-04-11 09:14:33.723215 [V] NTP sync succeeded with settings:
+pfclient          | 2020-04-11 09:14:33.723269 [V]      Stratum: 3
+pfclient          | 2020-04-11 09:14:33.723287 [V]      System clock time: 1586596473.7232
+pfclient          | 2020-04-11 09:14:33.723299 [V]      Corrected clock time: 1586596473.7181
+pfclient          | 2020-04-11 09:14:33.723310 [V]      NTP offset: -0.0052s
+pfclient          | 2020-04-11 09:15:38.239652 [-] User location has been verified.
+pfclient          | 2020-04-11 09:16:23.809962 [-] Successfully sent 46 aircraft updates across 10 packets (8.00KB)
+pfclient          | 2020-04-11 09:18:14.117198 [-] Successfully sent 57 aircraft updates across 10 packets (9.00KB)
+pfclient          | 2020-04-11 09:20:04.389081 [-] Successfully sent 53 aircraft updates across 10 packets (8.00KB)
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can:
+* Go to <http://dockerhost:30054> to see your live data and statistics
+* Visit the PlaneFinder website, and go to "Account" > "Manage Receivers" and click your receiver to see your live data and statistics
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.

@@ -1463,7 +1463,7 @@ pfclient          | 2020-04-11 09:20:04.389081 [-] Successfully sent 53 aircraft
 We can see our container running with the command `docker ps`.
 
 Once running, you can:
-* Go to <http://dockerhost:30054> to see your live data and statistics
+* Go to <http://dockerhost:30053> to see your live data and statistics
 * Visit the PlaneFinder website, and go to "Account" > "Manage Receivers" and click your receiver to see your live data and statistics
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.

@@ -394,6 +394,14 @@ To explain what's going on in this file:
   * `--lon=111.11111` to inform `readsb` of the antenna's longitude
   * `--write-json=/var/run/readsb` to inform `readsb` to output JSON data to `/var/run/readsb` (for the web interface to function correctly)
 
+If you're using bladeRF, you may need some additional settings, eg:
+```yaml
+      - --device-type=bladeRF
+      - --bladerf-fpga /usr/share/readsb/bladerf/decimate8-x40.rbf
+      - --bladerf-decimation 8
+      - --bladerf-bandwidth 14000000
+```
+
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
 
 ```text

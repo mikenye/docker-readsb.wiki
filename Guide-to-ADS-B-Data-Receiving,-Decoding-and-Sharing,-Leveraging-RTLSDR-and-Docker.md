@@ -397,9 +397,9 @@ To explain what's going on in this file:
 If you're using bladeRF, you may need some additional settings depending on your hardware, eg:
 ```yaml
       - --device-type=bladeRF
-      - --bladerf-fpga /usr/share/readsb/bladerf/decimate8-x40.rbf
-      - --bladerf-decimation 8
-      - --bladerf-bandwidth 14000000
+      - --bladerf-fpga=/usr/share/readsb/bladerf/decimate8-x40.rbf
+      - --bladerf-decimation=8
+      - --bladerf-bandwidth=14000000
 ```
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:

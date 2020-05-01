@@ -327,6 +327,8 @@ services:
       - --write-json=/var/run/readsb
 ```
 
+**Note:** if you're using bladeRF, you'll need to change `--device-type=rtlsdr` to `--device-type=bladeRF`.
+
 Be sure to change the following:
 
 * Replace `BUSNUMBER` with the bus number of your radio, from the `lsusb` output from earlier
@@ -378,7 +380,7 @@ services:
       - --write-json=/var/run/readsb
 ```
 
-**Note:** if you're using bladeRF, you'll need to change `--device-type=rtlsdr` to `--device-type=bladeRF` under
+**Note:** if you're using bladeRF, you'll need to change `--device-type=rtlsdr` to `--device-type=bladeRF`.
 
 To explain what's going on in this file:
 

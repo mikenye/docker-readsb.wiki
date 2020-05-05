@@ -46,6 +46,8 @@ This guide will go through the process to deploy and configure Docker containers
   * [Feeding adsbexchange.com](#feeding-adsbexchangecom)
     * [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
     * [Deploying adsbexchange.com feeder container](#deploying-adsbexchangecom-feeder-container)
+  * [Deploying `graphs1090` for visualising ADSB reception stats](#deploying-graphs1090-for-visualising-adsb-reception-stats)
+    * [Deploying `graphs1090` container](#deploying-graphs1090-container)
   * [Feeding FlightAware](#feeding-flightaware)
     * [Already running PiAware](#already-running-piaware)
     * [New to PiAware](#new-to-piaware)
@@ -541,6 +543,7 @@ Once the file is created, issue the command `docker-compose up -d` to bring up t
 ```text
 readsb is up-to-date
 adsbx is up-to-date
+graphs1090 is up-to-date
 piaware is up-to-date
 fr24 is up-to-date
 Creating tar1090
@@ -712,6 +715,132 @@ adsbx   | [mlat-client] Wed Feb 19 15:47:38 2020 Input format changed to BEAST, 
 
 After a few minutes, point your browser at <https://adsbexchange.com/myip/>. You should see two green smiley faces indicating that you are successfully sending data.
 
+## Deploying `graphs1090` for visualising ADSB reception stats
+
+[`graphs1090`](https://github.com/wiedehopf/graphs1090) is an excellent tool by [wiedehopf](https://github.com/wiedehopf) that generates graphs for `dump1090`/`readsb` and their variants.
+
+This container receives:
+* Beast data from a provider such as `readsb`
+* MLAT data from a provider such as `mlat-client`, which is present in the ADSBExchange container we just created
+
+This can help highlight improvement or deterioration in reception performance when adjusting receiver settings (such as gain), or changing antennas.
+
+### Deploying `graphs1090` container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```yaml
+  graphs1090:
+    image: mikenye/graphs1090:latest
+    tty: true
+    container_name: graphs1090
+    restart: always
+    volumes:
+      - graphs1090_rrd:/var/lib/collectd/rrd
+    ports:
+      - 8079:80
+    environment:
+      - BEASTHOST=readsb
+      - MLATHOST=adsbx
+      - TZ=YOURTIMEZONE
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+    networks:
+      - adsbnet
+```
+
+Be sure to change the following:
+
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+
+So, assuming:
+
+* Our latitude is -33.33333 and longitude is 111.11111
+* Our timezone is `Australia/Perth`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```yaml
+  graphs1090:
+    image: mikenye/graphs1090:latest
+    tty: true
+    container_name: graphs1090
+    restart: always
+    volumes:
+      - graphs1090_rrd:/var/lib/collectd/rrd
+    ports:
+      - 8079:80
+    environment:
+      - BEASTHOST=readsb
+      - MLATHOST=adsbx
+      - TZ=Australia/Perth
+      - LAT=-33.33333
+      - LONG=111.11111
+    networks:
+      - adsbnet
+```
+
+To explain what's going on in this addition:
+
+* We're creating a container called `graphs1090`, from the image `mikenye/graphs1090:latest`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're providing persistent storage in the form of a docker volume named `graphs1090_rrd`, where the round robin databases containing historical statistics will be stored. By providing persistent storage, our statistics will not be lost when the container is recreated by docker-compose.
+* We're passing several environment variables to the container:
+  * `BEASTHOST=readsb` to inform `graphs1090` to get its ADSB data from the container `readsb` over our private `adsbnet` network.
+  * `MLATHOST=adsbx` to inform `graphs1090` to get its MLAT data from the container `adsbx` over our private `adsbnet` network.
+  * `LAT=-33.33333` to inform `graphs1090` of the antenna's latitude.
+  * `LONG=111.11111` to inform `graphs1090` of the antenna's longitude.
+  * `TZ=Australia/Perth` so that the graphs generated are in our local timezone.
+
+Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
+
+```text
+readsb is up-to-date
+adsbx is up-to-date
+Creating graphs1090
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```text
+graphs1090        | [s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+graphs1090        | [s6-init] ensuring user provided files have correct perms...exited 0.
+graphs1090        | [fix-attrs.d] applying ownership & permissions fixes...
+graphs1090        | [fix-attrs.d] done.
+graphs1090        | [cont-init.d] executing container initialization scripts...
+graphs1090        | [cont-init.d] 01-sanitycheck: executing...
+graphs1090        | [cont-init.d] 01-sanitycheck: exited 0.
+graphs1090        | [cont-init.d] done.
+graphs1090        | [services.d] starting services
+graphs1090        | [graphs1090] Generating all graphs
+graphs1090        | collectd[226]: plugin_load: plugin "syslog" successfully loaded.
+graphs1090        | [services.d] done.
+graphs1090        | [readsb] Tue May  5 15:35:48 2020 AWST  Mictronics v3.8.3 starting up.
+graphs1090        | [readsb] Net-only mode, no SDR device or file open.
+graphs1090        | collectd[226]: plugin_load: plugin "rrdtool" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "table" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "interface" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "cpu" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "aggregation" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "match_regex" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "df" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "disk" successfully loaded.
+graphs1090        | collectd[226]: plugin_load: plugin "python" successfully loaded.
+graphs1090        | [readsb] Beast TCP input: Connection established: readsb (192.168.176.8) port 30005
+graphs1090        | [readsb] Beast TCP input: Connection established: adsbx (192.168.176.6) port 30105
+graphs1090        | collectd[226]: Initialization complete, entering read-loop.
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can visit <http://dockerhost:8079/> to access the `graphs1090` graphs.
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
 ## Feeding FlightAware
 
 PiAware is a FlightAware client program to securely transmit ADS-B and Mode S data to the commercial entity [FlightAware](https://flightaware.com).
@@ -842,6 +971,7 @@ Once the file is created, issue the command `docker-compose up -d` to bring up t
 ```text
 readsb is up-to-date
 adsbx is up-to-date
+graphs1090 is up-to-date
 Creating piaware
 ```
 
@@ -1020,6 +1150,7 @@ Once the file is created, issue the command `docker-compose up -d` to bring up t
 ```text
 readsb is up-to-date
 adsbx is up-to-date
+graphs1090 is up-to-date
 piaware is up-to-date
 Creating fr24
 ```
@@ -1244,6 +1375,7 @@ Once the file is created, issue the command `docker-compose up -d` to bring up t
 ```text
 readsb is up-to-date
 adsbx is up-to-date
+graphs1090 is up-to-date
 piaware is up-to-date
 fr24 is up-to-date
 Creating rbfeeder
@@ -1436,6 +1568,7 @@ Once the file is created, issue the command `docker-compose up -d` to bring up t
 ```text
 readsb is up-to-date
 adsbx is up-to-date
+graphs1090 is up-to-date
 piaware is up-to-date
 fr24 is up-to-date
 rbfeeder is up-to-date

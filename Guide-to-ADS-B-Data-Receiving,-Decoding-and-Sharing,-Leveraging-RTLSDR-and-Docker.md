@@ -1314,7 +1314,7 @@ It is worth noting that `rbfeeder` is extremely noisy when it comes to logging. 
 
 `pfclient` is a PlaneFinder client program to transmit ADS-B and Mode S data to the commercial entity [PlaneFinder](https://planefinder.net).
 
-In exchange for your data, RadarBox will give you a "Gifted Sharer Subscription". If this is something of interest, you may wish to feed your data to them.
+In exchange for your data, PlaneFinder will give you a "Gifted Sharer Subscription". If this is something of interest, you may wish to feed your data to them.
 
 The docker image [`mikenye/planefinder`](https://hub.docker.com/r/mikenye/planefinder) contains `pfclient` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
 

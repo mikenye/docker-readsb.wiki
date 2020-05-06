@@ -326,7 +326,7 @@ services:
       - --net
       - --stats-every=3600
       - --quiet
-      - --write-json=/var/run/readsb
+      - --write-json=/run/readsb
 ```
 
 **Note:** if you're using bladeRF, you'll need to change `--device-type=rtlsdr` to `--device-type=bladerf`.
@@ -379,7 +379,7 @@ services:
       - --net
       - --stats-every=3600
       - --quiet
-      - --write-json=/var/run/readsb
+      - --write-json=/run/readsb
 ```
 
 **Note:** if you're using bladeRF, you'll need to change `--device-type=rtlsdr` to `--device-type=bladerf`.
@@ -396,7 +396,7 @@ To explain what's going on in this file:
   * `--device-type=rtlsdr` to inform `readsb` to look for an RTLSDR device. If you use a bladeRF device, you should change this to `--device-type=bladerf`.
   * `--lat=-33.33333` to inform `readsb` of the antenna's latitude
   * `--lon=111.11111` to inform `readsb` of the antenna's longitude
-  * `--write-json=/var/run/readsb` to inform `readsb` to output JSON data to `/var/run/readsb` (for the web interface to function correctly)
+  * `--write-json=/run/readsb` to inform `readsb` to output JSON data to `/run/readsb` (for the web interface to function correctly)
 
 If you're using bladeRF, you may need some additional settings depending on your hardware, eg:
 ```yaml

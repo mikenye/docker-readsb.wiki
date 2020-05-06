@@ -498,6 +498,8 @@ Append the following lines to the end of the file:
     environment:
       - TZ=YOURTIMEZONE
       - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
     networks:
       - adsbnet
     ports:
@@ -507,6 +509,7 @@ Append the following lines to the end of the file:
 Be sure to change the following:
 
 * Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+* Replace `LAT` and `LONG` with the latitude and longitude of your antenna.
 
 So, assuming:
 
@@ -523,6 +526,8 @@ So, assuming:
     environment:
       - TZ=Australia/Perth
       - BEASTHOST=readsb
+      - LAT=-33.33333
+      - LONG=111.11111
     networks:
       - adsbnet
     ports:
@@ -536,6 +541,7 @@ To explain what's going on in this file:
 * We're connecting the container to the docker network `adsbnet`.
 * We're passing several environment variables to the container:
   * `TZ=Australia/Perth` to tell the container our timezone.
+  * `LAT` and `LONG` to tell the container our home position.
   * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the new `tar1090` container. You should see the following output:

@@ -316,11 +316,9 @@ services:
       - --dcfilter
       - --device-type=rtlsdr
       - --fix
-      - --forward-mlat
       - --json-location-accuracy=2
       - --lat=YOURLATITUDE
       - --lon=YOURLONGITUDE
-      - --mlat
       - --modeac
       - --ppm=0
       - --net
@@ -369,11 +367,9 @@ services:
       - --dcfilter
       - --device-type=rtlsdr
       - --fix
-      - --forward-mlat
       - --json-location-accuracy=2
       - --lat=-33.33333
       - --lon=111.11111
-      - --mlat
       - --modeac
       - --ppm=0
       - --net
@@ -396,7 +392,7 @@ To explain what's going on in this file:
   * `--device-type=rtlsdr` to inform `readsb` to look for an RTLSDR device. If you use a bladeRF device, you should change this to `--device-type=bladerf`.
   * `--lat=-33.33333` to inform `readsb` of the antenna's latitude
   * `--lon=111.11111` to inform `readsb` of the antenna's longitude
-  * `--write-json=/run/readsb` to inform `readsb` to output JSON data to `/run/readsb` (for the web interface to function correctly)
+  * `--write-json=/run/readsb` to inform `readsb` to output JSON data to `/run/readsb` (for the web interface to function correctly). If you don't plan on using the `readsb` web interface (and will instead use `tar1090` or another visualisation (see below), then feel free to omit this line)
 
 If you're using bladeRF, you may need some additional settings depending on your hardware, eg:
 ```yaml

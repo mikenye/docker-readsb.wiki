@@ -64,6 +64,7 @@ This guide will go through the process to deploy and configure Docker containers
     * [Already running `pfclient`](#already-running-pfclient)
     * [New to `pfclient`](#new-to-pfclient)
     * [Deploying `pfclient` container](#deploying-pfclient-container)
+  * [References](#references)
 
 ## Dedication
 
@@ -200,8 +201,9 @@ Follow the instructions located here: <https://docs.docker.com/compose/install/>
 In short, you should be able to enter the following commands at your shell, which will install the latest version of `docker-compose`:
 
 ```shell
-sudo apt-get install -y libffi-dev libssl-dev python python-pip
-sudo pip install docker-compose
+sudo apt-get install -y libffi-dev libssl-dev python3 python3-pip
+sudo apt-get remove python-configparser
+sudo pip3 install docker-compose
 ```
 
 After performing the above commands, you can test `docker-compose` by having it print its version:
@@ -1626,3 +1628,7 @@ Once running, you can:
 * Visit the PlaneFinder website, and go to "Account" > "Manage Receivers" and click your receiver to see your live data and statistics
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
+## References
+
+* "Installing Docker and Docker Compose on the Raspberry Pi in 5 Simple Steps" <https://dev.to/rohansawant/installing-docker-and-docker-compose-on-the-raspberry-pi-in-5-simple-steps-3mgl>

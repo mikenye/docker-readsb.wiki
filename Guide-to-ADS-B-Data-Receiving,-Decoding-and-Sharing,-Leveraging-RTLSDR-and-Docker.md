@@ -737,7 +737,26 @@ This can help highlight improvement or deterioration in reception performance wh
 
 Open the `docker-compose.yml` file that was created when deploying `readsb`.
 
-Append the following lines to the end of the file:
+Add the following lines below the `networks:` section, and above the `services:` section:
+
+```yaml
+volumes:
+  graphs1090_rrd:
+```
+
+...so the beginning of the file looks like this:
+
+```yaml
+version: '2.0'
+
+networks:
+  adsbnet:
+
+services:
+```
+
+
+Then, append the following lines to the end of the file:
 
 ```yaml
   graphs1090:

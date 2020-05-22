@@ -314,7 +314,7 @@ services:
       - 30005:30005
     networks:
       - adsbnet
-    environmemt:
+    environment:
       - TZ=YOURTIMEZONE
     command:
       - --dcfilter
@@ -369,7 +369,7 @@ services:
       - 30005:30005
     networks:
       - adsbnet
-    environmemt:
+    environment:
       - TZ=Australia/Perth
     command:
       - --dcfilter

@@ -516,6 +516,7 @@ Append the following lines to the end of the file:
       - ALT=YOURALTITUDE
       - SITENAME=YOURSITENAME
       - UUID=YOURUUID
+      - TZ=YOURTIMEZONE
     networks:
       - adsbnet
 ```
@@ -527,6 +528,7 @@ Be sure to change the following:
 * Replace `YOURALTITUDE` with the altitude above sea level of your antenna. If specified in feet, add the suffix `ft`. If specified in metres, add the suffix `m`
 * Replace `YOURSITENAME` with a unique name for your receiver, using only the characters "A-Z", "a-z", (`-`) and (`_`)
 * Replace `YOURUUID` with the UUID that was generated in the previous step
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
 
 So, assuming:
 
@@ -534,6 +536,7 @@ So, assuming:
 * Our altitude is 95m
 * Our site name is `My_Cool_ADSB_Receiver`
 * Our generated UUID is `4e8413e6-52eb-11ea-8681-1c1b0d925d3g`
+* Our timezone is `Australia/Perth`
 
 ...then our `docker-compose.yml` file would be appended with the following:
 
@@ -550,6 +553,7 @@ So, assuming:
       - ALT=95m
       - SITENAME=My_Cool_ADSB_Receiver
       - UUID=4e8413e6-52eb-11ea-8681-1c1b0d925d3g
+      - TZ=Australia/Perth
     networks:
       - adsbnet
 ```
@@ -565,6 +569,7 @@ To explain what's going on in this addition:
   * `ALT=95m` to inform the feeder of the antenna's altitude
   * `SITENAME=My_Cool_ADSB_Receiver` to inform the feeder of our site name
   * `UUID=4e8413e6-52eb-11ea-8681-1c1b0d925d3g` to inform the feeder of our UUID
+  * `TZ=Australia/Perth` to inform the feeder of our local timezone.
 
 Once the file is created, issue the command `docker-compose up -d` to bring up the ADSB environment. You should see the following output:
 

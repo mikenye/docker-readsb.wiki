@@ -290,11 +290,14 @@ Furthermore, `dockerhost` will be listening on ports `30003` and `30005` to prov
 This document aims to guide you through:
 
 * **Receiving** ADSB data with [`readsb`](https://hub.docker.com/r/mikenye/readsb)
-* **Feeding** data to online services using [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange), [`piaware`](https://hub.docker.com/r/mikenye/piaware) and [`fr24feed`](https://hub.docker.com/r/mikenye/fr24feed)
+* **Feeding** data to online services using [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange), [`piaware`](https://hub.docker.com/r/mikenye/piaware), [`fr24feed`](https://hub.docker.com/r/mikenye/fr24feed) and others...
 * **Storing** data in a time series database ([InfluxDB](https://docs.influxdata.com/influxdb/)) using [`piaware-to-influx`](https://hub.docker.com/r/mikenye/piaware-to-influx)
 * **Visualising** data with various tools such as [`tar1090`](https://hub.docker.com/r/mikenye/tar1090), [FlightAirMap](https://hub.docker.com/r/mikenye/flightairmap), [VirtualRadarServer](https://hub.docker.com/r/mikenye/virtualradarserver) and [Grafana](https://grafana.com)
 
-The core set of containers consists of: [`readsb`](https://hub.docker.com/r/mikenye/readsb), [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange), [`piaware`](https://hub.docker.com/r/mikenye/piaware), [`fr24feed`](https://hub.docker.com/r/mikenye/fr24feed) and [`tar1090`](https://hub.docker.com/r/mikenye/tar1090).
+The core set of containers consists of: [`readsb`](https://hub.docker.com/r/mikenye/readsb), [`adsbexchange`](https://hub.docker.com/r/mikenye/adsbexchange) and [`tar1090`](https://hub.docker.com/r/mikenye/tar1090). This will provide you with:
+* ADS-B reception via `readsb`
+* Feed ADSBExchange, and also receive MLAT data
+* Local visualisation of ADS-B and MLAT data with `tar1090`
 
 These are deployed (in conjunction with RTL-SDR hardware) as follows:
 
@@ -310,7 +313,9 @@ To explain the flowchart above:
   * `fr24` - this container reads Beast protocol data from `readsb` and submits flight data to the [FlightRadar24](https://www.flightradar24.com) service, and get their "Business Plan" in return.
 * Flight data is visualised using `tar1090`, presenting a web interface allowing you to view the flight data received by you set-up in real time.
 
-This is considered the "core" set-up. There are other visualisation packages available (eg: FlightAirMap/VirtualRadarServer/Grafana) that you may wish to consider, however keep in mind that these may require quite a bit more horsepower than a Raspberry Pi can provide. `tar1090` is very lightweight which is why it is recommended here.
+There are other feeder packages available (eg: OpenSky Network, Radarbox, etc) that you may wish to consider too. They are all explained in this document.
+
+There are also other visualisation packages available (eg: FlightAirMap/VirtualRadarServer/Grafana) that you may wish to consider, however keep in mind that these may require quite a bit more horsepower than a Raspberry Pi can provide. `tar1090` is very lightweight which is why it is recommended here.
 
 All of the containers I list below will run on:
 
@@ -319,13 +324,6 @@ All of the containers I list below will run on:
 * `linux/arm64` (Raspberry Pis running `aarch64` operating systems)
 
 This mix of architectures allows you to run this set-up this on almost any Linux machine.
-
-I'd like to include other feeders, however in order to do this I need to be able to either:
-
-* Compile their feeder code myself; or
-* Get my hands on pre-build binaries for all three of the aformentioned platforms
-
-Unfortunately not all feeders make their source/binaries available for all platforms.
 
 If there's another feeder you'd like added as a container, please reach out to me via the methods outlined below.
 

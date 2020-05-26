@@ -25,6 +25,7 @@ This guide will go through the process to deploy and configure Docker containers
 * [Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker](#guide-to-ads-b-data-reception-decoding--sharing-with-rtlsdr--docker)
   * [Table of Contents](#table-of-contents)
   * [Dedication](#dedication)
+  * [For the experienced](#for-the-experienced)
   * [Introduction](#introduction)
     * [Overview](#overview)
     * [How to Get Help](#how-to-get-help)
@@ -75,6 +76,212 @@ This guide will go through the process to deploy and configure Docker containers
 One day I arrived at work, sat down at my desk, probably sighed and looked wistfully into the distance as I thought about getting my morning coffee. My good friend and work colleague Jay wheeled his chair over. "I've got you something!" he said enthusiastically whilst placing a small cardboard box on the edge of my desk, completely out of the blue. "What is this?" I suspiciously said while sizing him up as I opened the box. Inside the box was a FlightAware Pro-Stick Blue with an antenna! This thoughtful gift spurred my somewhat unhealthy obsession with flight tracking.
 
 Thanks Jay. You're a good bloke.
+
+## For the experienced
+
+If you're new to `docker-compose` and/or ADS-B reception, you are encouraged to skip this section.
+
+If you're already well versed with `docker-compose` and ADS-B reception, here's the complete `docker-compose.yml` that will be generated when using this guide:
+
+```yaml
+version: '2.0'
+
+networks:
+  adsbnet:
+
+volumes:
+  graphs1090_rrd:
+
+services:
+
+  readsb:
+    image: mikenye/readsb:latest
+    tty: true
+    container_name: readsb
+    restart: always
+    devices:
+      - YOURUSBDEVICEPATH:YOURUSBDEVICEPATH
+    ports:
+      - 8079:8080
+      - 30003:30003
+      - 30005:30005
+    networks:
+      - adsbnet
+    environment:
+      - PULLMLAT=piaware:30105,adsbx:30105,rbfeeder:30105
+      - TZ=YOURTIMEZONE
+    command:
+      - --dcfilter
+      - --device-type=rtlsdr
+      - --fix
+      - --json-location-accuracy=2
+      - --lat=YOURLATITUDE
+      - --lon=YOURLONGITUDE
+      - --modeac
+      - --ppm=0
+      - --net
+      - --stats-every=3600
+      - --quiet
+      - --write-json=/run/readsb
+
+  adsbx:
+    image: mikenye/adsbexchange:latest
+    tty: true
+    container_name: adsbx
+    restart: always
+    environment:
+      - BEASTHOST=readsb
+      - TZ=YOURTIMEZONE
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE_FEET
+      - SITENAME=YOURADSBXSITENAME
+      - UUID=YOURADSBXUUID
+    networks:
+      - adsbnet
+
+  tar1090:
+    image: mikenye/tar1090:latest
+    tty: true
+    container_name: tar1090
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - MLATHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+    networks:
+      - adsbnet
+    ports:
+      - 8078:80
+
+  graphs1090:
+    image: mikenye/graphs1090:latest
+    tty: true
+    container_name: graphs1090
+    restart: always
+    volumes:
+      - graphs1090_rrd:/var/lib/collectd/rrd
+    ports:
+      - 8075:80
+    environment:
+      - BEASTHOST=readsb
+      - MLATHOST=readsb
+      - TZ=YOURTIMEZONE
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+    networks:
+      - adsbnet
+
+  fr24:
+    image: mikenye/fr24feed:latest
+    tty: true
+    container_name: fr24
+    restart: always
+    ports:
+      - 8754:8754
+    environment:
+      - BEASTHOST=readsb
+      - FR24KEY=YOURFR24KEY
+      - TZ=YOURTIMEZONE
+      - MLAT=yes
+    networks:
+      - adsbnet
+
+  piaware:
+    image: mikenye/piaware:latest
+    tty: true
+    container_name: piaware
+    restart: always
+    ports:
+      - 8080:8080
+    environment:
+      - TZ=YOURTIMEZONE
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - FEEDER_ID=YOURPIAWAREFEEDERID
+      - BEASTHOST=readsb
+    networks:
+      - adsbnet
+
+  rbfeeder:
+    image: mikenye/radarbox:latest
+    tty: true
+    container_name: rbfeeder
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE_METRES
+      - SHARING_KEY=YOURRBSHARINGKEY
+    networks:
+      - adsbnet
+
+  pfclient:
+    image: mikenye/planefinder:latest
+    tty: true
+    container_name: pfclient
+    restart: always
+    ports:
+      - 30053:30053
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - SHARECODE=YOURPFSHARECODE
+    networks:
+      - adsbnet
+
+  opensky:
+    image: mikenye/opensky-network:latest
+    tty: true
+    container_name: opensky
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE_METRES
+      - OPENSKY_USERNAME=YOUROPENSKYUSERNAME
+      - OPENSKY_SERIAL=YOUROPENSKYSERIAL
+    networks:
+      - adsbnet
+
+```
+
+Replacing:
+
+* `YOURUSBDEVICEPATH` with the USB device path to your `RTL-SDR`
+* `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+* `YOURLATITUDE` with the latitude of your antenna, to 5 decimal places
+* `YOURLONGITUDE` with the longitude of your antenna, to 5 decimal places
+* `YOURALTITUDE_FEET` with the altitude of your antenna, in feet
+* `YOURALTITUDE_METRES` with the altitude of your antenna, in metres
+* `YOURADSBXSITENAME` with your ADSBExchange site name
+* `YOURADSBXUUID` with your ADSBExchange UUID
+* `YOURFR24KEY` with your FlightRadar24 key
+* `YOURPIAWAREFEEDERID` with your Piaware feeder ID
+* `YOURRBSHARINGKEY` with your RadarBox sharing key
+* `YOURPFSHARECODE` with your PlaneFinder share code
+* `YOUROPENSKYUSERNAME` with your OpenSky Network Username
+* `YOUROPENSKYSERIAL` with your OpenSky Network feeder serial
+
+After bringing this environment up, you'll be feeding ADSBExchange, FlightRadar24, FlightAware, RadarBox, PlaneFinder and OpenSky Network.
+
+You should be able to point a web browser at:
+
+* `http://dockerhost:8079/` for readsb's web interface
+* `http://dockerhost:8078/` for tar1090's web interface (My visualisation of choice)
+* `http://dockerhost:8754/` for fr24feed's web interface
+* `http://dockerhost:8080/` for piaware's web interface (SkyAware)
+* `http://dockerhost:30053/` for pfclient's web interface
+
+Furthermore, `dockerhost` will be listening on ports `30003` and `30005` to provide BaseStation (30003) and Beast (30005) data to external services/applications. 
 
 ## Introduction
 

@@ -2093,7 +2093,7 @@ We can view the logs for the environment with the command `docker-compose logs`,
 [opensky-feeder] [INFO] [NET] Trying to connect to 'collector.opensky-network.org': [194.209.200.6]:10004
 [opensky-feeder] [INFO] [NET] connected to 'collector.opensky-network.org'
 [opensky-feeder] [INFO] [LOGIN] Sending Device ID 5, Version 2.1.7
-[opensky-feeder] [INFO] [LOGIN] Sending Serial Number -1408234270
+[opensky-feeder] [INFO] [LOGIN] Sending Serial Number -1408234269
 [opensky-feeder] [INFO] [GPS] Sending position -33.3333°, +111.1111°, +90m
 [opensky-feeder] [INFO] [LOGIN] Sending Username 'johnnytightlips'
 [opensky-feeder] [INFO] [TB] Setting sync filter: 0

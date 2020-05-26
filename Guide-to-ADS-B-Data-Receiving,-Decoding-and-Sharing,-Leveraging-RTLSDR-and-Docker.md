@@ -64,6 +64,10 @@ This guide will go through the process to deploy and configure Docker containers
     * [Already running `pfclient`](#already-running-pfclient)
     * [New to `pfclient`](#new-to-pfclient)
     * [Deploying `pfclient` container](#deploying-pfclient-container)
+  * [Feeding OpenSky Network](#feeding-opensky-network)
+    * [Already running `opensky-feeder`](#already-running-opensky-feeder)
+    * [New to `opensky-feeder`](#new-to-opensky-feeder)
+    * [Deploying `opensky` container](#deploying-opensky-container)
   * [References](#references)
 
 ## Dedication
@@ -655,7 +659,7 @@ Append the following lines to the end of the file:
 Be sure to change the following:
 
 * Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
-* Replace `LAT` and `LONG` with the latitude and longitude of your antenna.
+* Replace `YOURLATITUDE` and `YOURLONGITUDE` with the latitude and longitude of your antenna.
 
 So, assuming:
 
@@ -1658,6 +1662,243 @@ We can see our container running with the command `docker ps`.
 Once running, you can:
 * Go to <http://dockerhost:30053> to see your live data and statistics
 * Visit the PlaneFinder website, and go to "Account" > "Manage Receivers" and click your receiver to see your live data and statistics
+
+If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
+
+## Feeding OpenSky Network
+
+`opensky-feeder` is a client program that transmits ADS-B and Mode S data to the non-profit association [OpenSky Network](https://opensky-network.org/).
+
+The docker image [`mikenye/opensky-network`](https://hub.docker.com/r/mikenye/opensky-network) contains `opensky-feeder` and all of its required prerequisites and libraries. This needs to run in conjunction with `readsb` (or another Beast provider).
+
+### Already running `opensky-feeder`
+
+You'll need your OpenSky Network username and the *serial* from your existing feeder.
+
+To get your username and serial, log into your OpenSky Network account, and go to your "Dashboard". Your username and feeder serial will be shown.
+
+You will need to make sure your existing feeder is shutdown prior to continuing.
+
+### New to `opensky-feeder`
+
+First-time users should obtain a feeder serial number.
+
+Firstly, make sure you have registered for an account on the (OpenSky Network website)[https://opensky-network.org/], and have your username on-hand.
+
+In order to obtain a feeder serial number, we will start a temporary container running `opensky-feeder`, which will connect to OpenSky Network and be issued a serial number. The container will automatically be stopped and cleaned up after 60 seconds.
+
+To do this, run the command:
+
+```shell
+timeout 60s docker run \
+    --rm \
+    -it \
+    -e LAT=YOURLATITUDE \
+    -e LONG=YOURLONGITUDE \
+    -e ALT=YOURALTITUDE \
+    -e BEASTHOST=readsb \
+    -e OPENSKY_USERNAME=YOUROPENSKYUSERNAME \
+    mikenye/opensky-network
+```
+
+Be sure to change the following:
+
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude above sea level of your antenna *in metres*
+* Replace `YOUROPENSKYUSERNAME` with your OpenSky Network username
+
+Once the container has started, you should see a message such as:
+
+```text
+[s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+[s6-init] ensuring user provided files have correct perms...exited 0.
+[fix-attrs.d] applying ownership & permissions fixes...
+[fix-attrs.d] done.
+[cont-init.d] executing container initialization scripts...
+[cont-init.d] 01-opensky-network: executing...
+
+WARNING: OPENSKY_SERIAL environment variable was not set!
+Please make sure you note down the serial generated.
+Pass the key as environment var OPENSKY_SERIAL on next launch!
+
+[cont-init.d] 01-opensky-network: exited 0.
+[cont-init.d] done.
+[services.d] starting services
+[services.d] done.
+[opensky-feeder] [INFO] [COMP] Initialize STAT
+[opensky-feeder] [INFO] [COMP] Initialize POS
+[opensky-feeder] [INFO] [COMP] Initialize DEVTYPE
+[opensky-feeder] [INFO] [COMP] Initialize NET
+[opensky-feeder] [INFO] [COMP] Initialize TB
+[opensky-feeder] [INFO] [COMP] Initialize SERIAL
+[opensky-feeder] [INFO] [COMP] Initialize BUF
+[opensky-feeder] [INFO] [COMP] Initialize RELAY
+[opensky-feeder] [INFO] [COMP] Initialize RC
+[opensky-feeder] [INFO] [COMP] Initialize FILTER
+[opensky-feeder] [INFO] [COMP] Initialize RECV
+[opensky-feeder] [INFO] [COMP] Start STAT
+[opensky-feeder] [INFO] [COMP] Start POS
+[opensky-feeder] [INFO] [COMP] Start DEVTYPE
+[opensky-feeder] [INFO] [COMP] Start NET
+[opensky-feeder] [INFO] [COMP] Start TB
+[opensky-feeder] [INFO] [COMP] Start SERIAL
+[opensky-feeder] [INFO] [COMP] Start RELAY
+[opensky-feeder] [INFO] [COMP] Start RC
+[opensky-feeder] [INFO] [COMP] Start FILTER
+[opensky-feeder] [INFO] [COMP] Start RECV
+[opensky-feeder] [INFO] [INPUT] Trying to connect to '10.0.0.1': [10.0.0.1]:30005
+[opensky-feeder] [INFO] [INPUT] connected to '10.0.0.1'
+[opensky-feeder] [INFO] [NET] Trying to connect to 'collector.opensky-network.org': [194.209.200.6]:10004
+[opensky-feeder] [INFO] [NET] connected to 'collector.opensky-network.org'
+[opensky-feeder] [INFO] [LOGIN] Sending Device ID 5, Version 2.1.7
+[opensky-feeder] [INFO] [SERIAL] Requesting new serial number
+[opensky-feeder] [INFO] [SERIAL] Got a new serial number: -1408234269
+[opensky-feeder] [INFO] [LOGIN] Sending Serial Number -1408234269
+[opensky-feeder] [INFO] [GPS] Sending position -33.3333°, +111.1111°, +100.8m
+[opensky-feeder] [INFO] [LOGIN] Sending Username 'johnnytightlips'
+[cont-finish.d] executing container finish scripts...
+[cont-finish.d] done.
+[s6-finish] waiting for services.
+[s6-finish] sending all processes the TERM signal.
+[s6-finish] sending all processes the KILL signal and exiting.
+```
+
+As you can see from the output above, we've been allocated a serial number of `-1408234269`.
+
+### Deploying `opensky` container
+
+Open the `docker-compose.yml` file that was created when deploying `readsb`.
+
+Append the following lines to the end of the file:
+
+```yaml
+  opensky:
+    image: mikenye/opensky-network:latest
+    tty: true
+    container_name: opensky
+    restart: always
+    environment:
+      - TZ=YOURTIMEZONE
+      - BEASTHOST=readsb
+      - LAT=YOURLATITUDE
+      - LONG=YOURLONGITUDE
+      - ALT=YOURALTITUDE
+      - OPENSKY_USERNAME=YOUROPENSKYUSERNAME
+      - OPENSKY_SERIAL=YOUROPENSKYSERIAL
+    networks:
+      - adsbnet
+```
+
+Be sure to change the following:
+
+* Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
+* Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
+* Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
+* Replace `YOURALTITUDE` with the altitude of your antenna in metres
+* Replace `YOUROPENSKYUSERNAME` with your OpenSky Network username
+* Replace `YOUROPENSKYSERIAL` with your feeder's OpenSky serial
+
+So, assuming:
+
+* Our latitude is -33.33333, longitude is 111.11111 and altitude is 90m
+* Our timezone is `Australia/Perth`
+* Our OpenSky username is `johnnytightlips` and serial is `-1408234269`
+
+...then our `docker-compose.yml` file would be appended with the following:
+
+```yaml
+  opensky:
+    image: mikenye/opensky-network:latest
+    tty: true
+    container_name: opensky
+    restart: always
+    environment:
+      - TZ="Australia/Perth"
+      - BEASTHOST=readsb
+      - LAT=-33.33333
+      - LONG=111.11111
+      - ALT=90
+      - OPENSKY_USERNAME=johnnytightlips
+      - OPENSKY_SERIAL=-1408234269
+    networks:
+      - adsbnet
+```
+
+To explain what's going on in this file:
+
+* We're creating a container called `opensky`, from the image `mikenye/opensky-network:latest`.
+* We're connecting the container to the docker network `adsbnet`.
+* We're passing several environment variables to the container:
+  * `TZ=Australia/Perth` to tell the container our timezone.
+  * `BEASTHOST=readsb` to inform the feeder to get its ADSB data from the container readsb over our private `adsbnet` network.
+  * `LAT=-33.33333`, `LONG=111.11111` and `ALT=90` to specify our antenna location.
+  * `OPENSKY_USERNAME=johnnytightlips` to specify our OpenSky Network username.
+  * `OPENSKY_SERIAL=-1408234269` to specify our OpenSky feeder serial.
+  
+Once the file is created, issue the command `docker-compose up -d` to bring up the new `pfclient` container. You should see the following output:
+
+```text
+readsb is up-to-date
+adsbx is up-to-date
+graphs1090 is up-to-date
+piaware is up-to-date
+fr24 is up-to-date
+rbfeeder is up-to-date
+pfclient is up-to-date
+Creating opensky
+```
+
+We can view the logs for the environment with the command `docker-compose logs`, or continually "tail" them with `docker-compose logs -f`. At this stage, the logs will be fairly unexciting and look like this:
+
+```text
+[s6-init] making user provided files available at /var/run/s6/etc...exited 0.
+[s6-init] ensuring user provided files have correct perms...exited 0.
+[fix-attrs.d] applying ownership & permissions fixes...
+[fix-attrs.d] done.
+[cont-init.d] executing container initialization scripts...
+[cont-init.d] 01-opensky-network: executing...
+[cont-init.d] 01-opensky-network: exited 0.
+[cont-init.d] done.
+[services.d] starting services
+[services.d] done.
+[opensky-feeder] [INFO] [COMP] Initialize STAT
+[opensky-feeder] [INFO] [COMP] Initialize POS
+[opensky-feeder] [INFO] [COMP] Initialize DEVTYPE
+[opensky-feeder] [INFO] [COMP] Initialize NET
+[opensky-feeder] [INFO] [COMP] Initialize TB
+[opensky-feeder] [INFO] [COMP] Initialize SERIAL
+[opensky-feeder] [INFO] [COMP] Initialize BUF
+[opensky-feeder] [INFO] [COMP] Initialize RELAY
+[opensky-feeder] [INFO] [COMP] Initialize RC
+[opensky-feeder] [INFO] [COMP] Initialize FILTER
+[opensky-feeder] [INFO] [COMP] Initialize RECV
+[opensky-feeder] [INFO] [COMP] Start STAT
+[opensky-feeder] [INFO] [COMP] Start POS
+[opensky-feeder] [INFO] [COMP] Start DEVTYPE
+[opensky-feeder] [INFO] [COMP] Start NET
+[opensky-feeder] [INFO] [COMP] Start TB
+[opensky-feeder] [INFO] [COMP] Start SERIAL
+[opensky-feeder] [INFO] [COMP] Start RELAY
+[opensky-feeder] [INFO] [COMP] Start RC
+[opensky-feeder] [INFO] [COMP] Start FILTER
+[opensky-feeder] [INFO] [COMP] Start RECV
+[opensky-feeder] [INFO] [NET] Trying to connect to 'collector.opensky-network.org': [194.209.200.6]:10004
+[opensky-feeder] [INFO] [NET] connected to 'collector.opensky-network.org'
+[opensky-feeder] [INFO] [LOGIN] Sending Device ID 5, Version 2.1.7
+[opensky-feeder] [INFO] [LOGIN] Sending Serial Number -1408234270
+[opensky-feeder] [INFO] [GPS] Sending position -33.3333°, +111.1111°, +90m
+[opensky-feeder] [INFO] [LOGIN] Sending Username 'johnnytightlips'
+[opensky-feeder] [INFO] [TB] Setting sync filter: 0
+[opensky-feeder] [INFO] [TB] Setting ext squitter only filter: 0
+[opensky-feeder] [INFO] [INPUT] Trying to connect to 'readsb': [10.1.2.9]:30005
+[opensky-feeder] [INFO] [INPUT] connected to 'readsb'
+```
+
+We can see our container running with the command `docker ps`.
+
+Once running, you can:
+* Visit the OpenSky Network website, and go to "My OpenSky" > "Receiver Profile" to see your live data and statistics
 
 If you need to bring the environment down, you can issue the command `docker-compose down` from the directory containing your `docker-compose.yml` file.
 

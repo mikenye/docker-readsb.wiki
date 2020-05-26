@@ -15,6 +15,8 @@ This ADSB-B data can be received by ~nerds~ enthusiasts using Software Defined R
 
 * <https://flightaware.com/adsb/piaware/>
 * <https://www.flightradar24.com/share-your-data>
+* <https://www.radarbox.com>
+* <https://planefinder.net>
 
 This guide will go through the process to deploy and configure Docker containers to allow reception and decoding of ADS-B data, as well as submission to various flight tracking services, both open and commercial.
 

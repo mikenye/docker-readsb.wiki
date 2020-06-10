@@ -42,7 +42,6 @@ This guide will go through the process to deploy and configure Docker containers
   * [Deploying `readsb`](#deploying-readsb)
     * [Connect SDR hardware](#connect-sdr-hardware)
     * [Create a directory to host our `docker-compose.yml` file](#create-a-directory-to-host-our-docker-composeyml-file)
-    * [Create `docker-compose.yml` file](#create-docker-composeyml-file)
     * [Viewing live data from `readsb`](#viewing-live-data-from-readsb)
   * [Feeding adsbexchange.com](#feeding-adsbexchangecom)
     * [Generating a UUID for your receiver](#generating-a-uuid-for-your-receiver)
@@ -613,7 +612,7 @@ To explain what's going on in this file:
   * `--device-type=rtlsdr` to inform `readsb` to look for an RTLSDR device. If you use a bladeRF device, you should change this to `--device-type=bladerf`.
   * `--lat=-33.33333` to inform `readsb` of the antenna's latitude
   * `--lon=111.11111` to inform `readsb` of the antenna's longitude
-  * `--write-json=/run/readsb` to inform `readsb` to output JSON data to `/run/readsb` (for the web interface to function correctly). If you don't plan on using the `readsb` web interface (and will instead use `tar1090` or another visualisation (see below), then feel free to omit this line)
+  * `--write-json=/run/readsb` to inform `readsb` to output JSON data to `/run/readsb` (for the web interface and container healthcheck to function correctly). If you don't plan on using the `readsb` web interface (and will instead use `tar1090` or another visualisation (see below), then feel free to omit this line)
 
 If you're using bladeRF, you may need some additional settings depending on your hardware, eg:
 ```yaml

@@ -263,7 +263,7 @@ Replacing:
 * `YOURLONGITUDE` with the longitude of your antenna, to 5 decimal places
 * `YOURALTITUDE_FEET` with the altitude of your antenna above sea level, in feet
 * `YOURALTITUDE_METRES` with the altitude of your antenna above sea level, in metres
-* `YOURALTITUDE` with the altitude of your antenna above sea level, with either `m` or `ft` suffix.
+* `YOURALTITUDE` with the altitude of your antenna above sea level, with either `m` or `ft` suffix. Note: negative altitudes MUST be in meters, with no suffix.
 * `YOURADSBXSITENAME` with your ADSBExchange site name
 * `YOURADSBXUUID` with your ADSBExchange UUID
 * `YOURFR24KEY` with your FlightRadar24 key

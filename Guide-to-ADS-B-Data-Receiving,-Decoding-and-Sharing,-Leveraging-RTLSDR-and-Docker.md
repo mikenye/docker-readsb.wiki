@@ -736,7 +736,7 @@ Be sure to change the following:
 
 * Replace `YOURLATITUDE` with the latitude of your antenna (xx.xxxxx)
 * Replace `YOURLONGITUDE` with the longitude of your antenna (xx.xxxxx)
-* Replace `YOURALTITUDE` with the altitude above sea level of your antenna. If specified in feet, add the suffix `ft`. If specified in metres, add the suffix `m`
+* Replace `YOURALTITUDE` with the altitude above sea level of your antenna. If specified in feet, add the suffix `ft`. If specified in metres, add the suffix `m`. Note: negative altitudes MUST be in meters, with no suffix.
 * Replace `YOURSITENAME` with a unique name for your receiver, using only the characters "A-Z", "a-z", (`-`) and (`_`)
 * Replace `YOURUUID` with the UUID that was generated in the previous step
 * Replace `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).

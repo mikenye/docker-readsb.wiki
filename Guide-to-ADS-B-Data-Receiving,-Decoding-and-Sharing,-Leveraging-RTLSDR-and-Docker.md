@@ -135,7 +135,7 @@ services:
       - TZ=YOURTIMEZONE
       - LAT=YOURLATITUDE
       - LONG=YOURLONGITUDE
-      - ALT=YOURALTITUDE_FEET
+      - ALT=YOURALTITUDE
       - SITENAME=YOURADSBXSITENAME
       - UUID=YOURADSBXUUID
     networks:
@@ -261,8 +261,9 @@ Replacing:
 * `YOURTIMEZONE` with your local timezone in "TZ database name" format (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>).
 * `YOURLATITUDE` with the latitude of your antenna, to 5 decimal places
 * `YOURLONGITUDE` with the longitude of your antenna, to 5 decimal places
-* `YOURALTITUDE_FEET` with the altitude of your antenna, in feet
-* `YOURALTITUDE_METRES` with the altitude of your antenna, in metres
+* `YOURALTITUDE_FEET` with the altitude of your antenna above sea level, in feet
+* `YOURALTITUDE_METRES` with the altitude of your antenna above sea level, in metres
+* `YOURALTITUDE` with the altitude of your antenna above sea level, with either `m` or `ft` suffix.
 * `YOURADSBXSITENAME` with your ADSBExchange site name
 * `YOURADSBXUUID` with your ADSBExchange UUID
 * `YOURFR24KEY` with your FlightRadar24 key

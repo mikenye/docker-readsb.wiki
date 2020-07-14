@@ -114,7 +114,6 @@ services:
     command:
       - --dcfilter
       - --device-type=rtlsdr
-      - --fix
       - --json-location-accuracy=2
       - --lat=YOURLATITUDE
       - --lon=YOURLONGITUDE
@@ -530,7 +529,6 @@ services:
     command:
       - --dcfilter
       - --device-type=rtlsdr
-      - --fix
       - --json-location-accuracy=2
       - --lat=YOURLATITUDE
       - --lon=YOURLONGITUDE
@@ -585,7 +583,6 @@ services:
     command:
       - --dcfilter
       - --device-type=rtlsdr
-      - --fix
       - --json-location-accuracy=2
       - --lat=-33.33333
       - --lon=111.11111

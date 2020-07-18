@@ -1116,7 +1116,8 @@ You'll need a *feeder-id*. To get one, you can temporarily run the container, to
 Run the command:
 
 ```shell
-timeout 30 docker run --rm -e LAT=YOURLATITUDE -e LONG=YOURLONGITUDE mikenye/piaware:latest | grep "my feeder ID"
+docker pull mikenye/piaware:latest
+timeout 60 docker run --rm -e LAT=YOURLATITUDE -e LONG=YOURLONGITUDE mikenye/piaware:latest | grep "my feeder ID"
 ```
 
 Be sure to change the following:

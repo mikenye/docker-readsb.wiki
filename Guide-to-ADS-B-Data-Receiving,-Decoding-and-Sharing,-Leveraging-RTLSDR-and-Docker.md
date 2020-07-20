@@ -330,7 +330,7 @@ If there's another feeder you'd like added as a container, please reach out to m
 
 ### How to Get Help
 
-You can get help by [joining the ADSBExchange Discord](https://discord.gg/b2xkgJp), and asking you question in the `#docker-help` channel, or messaging me (mikenye) directly. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
+You can get help by [joining my Discord](https://discord.gg/sTf9uYF), and asking you question in the `#adsb-containers` channel. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
 Furthermore, I welcome any feedback on this document. If you think a section needs better instructions or further explanation, or if anything doesn't work for you, please let me know through the channels above so that I can continue to improve this document.
 
@@ -1545,7 +1545,7 @@ Pass the key as environment var SHARING_KEY on next launch!
 [rbfeeder] [2020-04-03 08:57:42]  Your new key is g45643ab345af3c5d5g923a99ffc0de9. Please save this key for future use. You will have to know this key to link this receiver to your account in RadarBox24.com. This key is also saved in configuration file (/etc/rbfeeder.ini)
 ```
 
-As you can see from the output above, the sharing key given to us from FlightAware is `g45643ab345af3c5d5g923a99ffc0de9`.
+As you can see from the output above, the sharing key given to us from Radarbox is `g45643ab345af3c5d5g923a99ffc0de9`.
 
 You should now claim your receiver:
 
@@ -2019,7 +2019,7 @@ So, assuming:
     container_name: opensky
     restart: always
     environment:
-      - TZ="Australia/Perth"
+      - TZ=Australia/Perth
       - BEASTHOST=readsb
       - LAT=-33.33333
       - LONG=111.11111

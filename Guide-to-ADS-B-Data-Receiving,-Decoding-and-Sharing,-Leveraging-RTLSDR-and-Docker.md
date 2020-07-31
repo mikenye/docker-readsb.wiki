@@ -970,11 +970,11 @@ volumes:
 ```yaml
 version: '2.0'
 
-volumes:
-  graphs1090_rrd:
-
 networks:
   adsbnet:
+
+volumes:
+  graphs1090_rrd:
 
 services:
 ```

@@ -330,7 +330,7 @@ If there's another feeder you'd like added as a container, please reach out to m
 
 ### How to Get Help
 
-You can get help by [joining my Discord](https://discord.gg/sTf9uYF), and asking you question in the `#adsb-containers` channel. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
+You can get help by [joining my Discord](https://discord.gg/sTf9uYF), and asking your question in the `#adsb-containers` channel. I'm in Western Australia so if you don't get a response immediately it might be due to timezones/sleep.
 
 Furthermore, I welcome any feedback on this document. If you think a section needs better instructions or further explanation, or if anything doesn't work for you, please let me know through the channels above so that I can continue to improve this document.
 

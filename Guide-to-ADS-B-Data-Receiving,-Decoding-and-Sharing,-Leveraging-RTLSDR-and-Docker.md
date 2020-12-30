@@ -1,3 +1,11 @@
+# Deprecation Notice
+
+This guide is now deprecated. I've published a new one here: <https://mikenye.gitbook.io/ads-b/>.
+
+I'll keep this one around for posterity.
+
+Thanks!
+
 # Guide to ADS-B Data Reception, Decoding & Sharing with RTLSDR & Docker
 
 Automatic Dependent Surveillance-Broadcast (ADS-B) is a surveillance technology in which an aircraft determines its position via satellite navigation and periodically broadcasts it, enabling it to be tracked.
